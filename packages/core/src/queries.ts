@@ -477,7 +477,9 @@ export const queries = {
           ctx.db.select().from(s.events).where(inArray(s.events.itemId, ids)).orderBy(desc(s.events.at)).limit(200).all(),
         ),
       ];
-      return history(ctx, [...new Map(list.map((e) => [e.id, e])).values()].sort((a, b) => b.at - a.at).slice(0, 200));
+      // Opening a place's own page says nothing about the things in it.
+      const told = list.filter((e) => e.itemId || e.type !== 'looked');
+      return history(ctx, [...new Map(told.map((e) => [e.id, e])).values()].sort((a, b) => b.at - a.at).slice(0, 200));
     },
   }),
 

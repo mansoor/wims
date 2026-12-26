@@ -106,6 +106,7 @@ Updated: 2026-12-26 | Stage: 6 of 7 | Next action: get the iPhone simulator job 
 
 ## Log (newest first, one line per finished task)
 
+- 2026-12-26: Final pictures of every screen in `docs/screenshots`, compared with the mockups.
 - 2026-12-26: History of a place on the web and the phone (it was missing in both, although AUD-6 was listed as tested through the server), and a label to show or print on the phone.
 - 2026-12-26: Quality, first part. An independent security review found 2 serious, 9 medium and 9 smaller problems; all are fixed with tests except the setup page (decision 54). The serious ones: a stranger could fill the server's memory, and a member could bring things in someone else's private drawer to light. Search is faster (with 100,000 items: 0.1 s, and 0.7 s when nothing fits), updates keep a copy of the data and are tested on a full database, and all 19 pictures were compared with the screens.
 - 2026-12-26: "Should" requirements: family sign-in server, app lock, packing lists, export, scanning a room again, and image checks on AMD64 and ARM. Fixed: the reminder of a temporary transfer opened a missing page; things in closed bins were listed as gone; the packaged server did not start with the export library. The iPhone test in CI hung, so it now has time limits and keeps a picture of the last screen.
