@@ -14,6 +14,7 @@ import { Loans, PersonPage } from './pages/loans';
 import { Messages, More } from './pages/more';
 import { AddShelf, ScanPage } from './pages/scan';
 import { Places } from './pages/places';
+import { PackingList, PackingLists } from './pages/packing';
 import { SendPage, Transfers } from './pages/transfers';
 import { NewWorkspace, WorkspacePage } from './pages/workspace';
 import { AddItem } from './pages/add';
@@ -96,6 +97,8 @@ function Inside({ me }: { me: Me }) {
                   <Route path="/account" element={<Account />} />
                   <Route path="/labels" element={<Labels />} />
                   <Route path="/workspace" element={<WorkspacePage />} />
+                  <Route path="/packing" element={<PackingLists />} />
+                  <Route path="/packing/:id" element={<PackingList />} />
                   <Route path="/workspaces/new" element={<NewWorkspace />} />
                   {me.isAdmin && <Route path="/admin" element={<Admin />} />}
                   <Route path="*" element={<NoSuchPage />} />

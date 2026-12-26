@@ -42,12 +42,17 @@ test('AT-14, AI-4, LOC-1, LOC-2 with AI off, a room, a rack, its shelves and a b
   await accessible(page);
 });
 
-test('LOC-4 a photo of the room gets an outline drawn by hand', async () => {
+test('SCN-6, LOC-4 a photo of the room gets an outline drawn by hand', async () => {
   await page.getByLabel('Add a photo').setInputFiles('fixtures/garage.jpg');
   await expect(page.getByRole('img', { name: 'Photo of Garage' })).toBeVisible();
   await page.getByRole('button', { name: 'Fix outlines' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Which place?').selectOption({ index: 1 });
+  // The upload may still be on its way. The page asks again until the photo is there.
+  const photo = dialog.getByRole('img', { name: 'Photo of Garage' });
+  await expect
+    .poll(() => photo.evaluate((i: HTMLImageElement) => i.naturalWidth, null, { timeout: 5000 }).catch(() => 0))
+    .toBeGreaterThan(0);
   const layer = dialog.locator('.draw-layer');
   const box = (await layer.boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.08, box.y + box.height * 0.18);

@@ -147,6 +147,7 @@ class AppState {
     this.spaceId = null;
     this.lastSync = 0;
     photos.forgetAllPhotos();
+    secret.remove('lock');
     void scheduleReminders([]);
   }
   /** Ends the session on the server too, if it can be reached. */

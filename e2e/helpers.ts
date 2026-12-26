@@ -122,6 +122,7 @@ const pages = [
   '/add',
   '/loans',
   '/transfers',
+  '/packing',
   '/activity',
   '/messages',
   '/workspace',

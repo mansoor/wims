@@ -53,6 +53,21 @@ jobs:
           name: browser-results
           path: e2e/test-results
           retention-days: 7
+  # SRV-9: the image people run, on both kinds of computer. ARM is what a Raspberry Pi and many NAS boxes have.
+  image:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --target server --tag wims-check .
+      - name: Start it the way compose.yml does, and ask how it is
+        run: bash scripts/check-image.sh wims-check
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -135,17 +150,27 @@ jobs:
             ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO | grep -E "error|warning: unre|BUILD|Signing" || exit 1
         working-directory: apps/mobile/ios
       - uses: ./.github/actions/phone-test
-      - name: Open, connect, sign in, find an item
+      - name: Start the simulator
+        timeout-minutes: 15
         run: |
           DEVICE=$(xcrun simctl list devices available -j | node -e "
             const all = Object.values(JSON.parse(require('fs').readFileSync(0)).devices).flat();
             console.log(all.find((d) => /^iPhone/.test(d.name)).udid)")
           xcrun simctl boot "$DEVICE"
           xcrun simctl bootstatus "$DEVICE" -b
+          echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
+      - name: Open, connect, sign in, find an item
+        timeout-minutes: 20
+        env:
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: '300000'
+        run: |
           xcrun simctl install "$DEVICE" apps/mobile/ios/build/Build/Products/Release-iphonesimulator/*.app
           maestro --device "$DEVICE" test --env PASSWORD="$WIMS_SAMPLE_PASSWORD" --test-output-dir phone-results e2e/maestro/find.yaml
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Picture of the last screen
         if: failure()
+        run: xcrun simctl io "$DEVICE" screenshot phone-results/last.png
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
           name: iphone-results
           path: phone-results

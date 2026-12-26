@@ -1,5 +1,6 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { Api, as, OWNER, ready } from '../helpers';
+import { accessible, Api, as, OWNER, ready } from '../helpers';
 
 test.beforeAll(async ({ browser }) => {
   await (await ready(browser, true)).page.context().close();
@@ -49,4 +50,43 @@ test('WEB-8 a person can find things from the keyboard alone', async ({ browser 
   }
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Cordless drill' })).toBeVisible();
+});
+
+test('MOV-11 a packing list for a trip is made, packed, ticked off on arrival and deleted', async ({ browser }) => {
+  const page = await as(browser, OWNER.email);
+  await page.goto('/packing');
+  await page.getByLabel('Name of the trip').fill('Lake weekend');
+  await page.getByRole('button', { name: 'Make a list' }).click();
+  await page.getByRole('heading', { level: 1, name: 'Lake weekend' }).waitFor();
+  await page.getByRole('button', { name: 'Add things' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Cordless drill/ })
+    .click();
+  await expect(page.getByText('Cordless drill is on the list.')).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByText('0 of 1 packed')).toBeVisible();
+  const box = page.getByRole('checkbox', { name: 'Cordless drill' });
+  await box.click();
+  await expect(page.getByText('1 of 1 packed')).toBeVisible();
+  await expect(box).toBeChecked();
+  // Opened again at the other end, it is ready for the arrival.
+  await page.reload();
+  await expect(box).not.toBeChecked();
+  await box.click();
+  await expect(page.getByText('1 of 1 arrived')).toBeVisible();
+  await accessible(page);
+  await page.screenshot({ path: 'test-results/shots/web-packing.png', fullPage: true });
+  await page.getByRole('button', { name: 'Delete this list' }).click();
+  await expect(page.getByText('No packing lists yet.')).toBeVisible();
+});
+
+test('ITM-10 an owner downloads everything as a file', async ({ browser }) => {
+  const page = await as(browser, OWNER.email);
+  await page.goto('/items');
+  const waiting = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Export as a file' }).click();
+  const file = await waiting;
+  expect(file.suggestedFilename()).toMatch(/^Primary house .*\.zip$/);
+  expect((await readFile(await file.path())).subarray(0, 2).toString()).toBe('PK');
 });

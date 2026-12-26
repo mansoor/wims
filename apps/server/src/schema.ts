@@ -95,7 +95,7 @@ export const oneTimeTokens = sqliteTable(
   'one_time_tokens',
   {
     id: text('id').primaryKey(),
-    kind: text('kind').$type<'reset' | 'code' | 'verify' | 'email'>().notNull(),
+    kind: text('kind').$type<'reset' | 'code' | 'verify' | 'email' | 'family'>().notNull(),
     tokenHash: text('token_hash').notNull(),
     userId: text('user_id').notNull(),
     data: text('data').notNull().default(''),

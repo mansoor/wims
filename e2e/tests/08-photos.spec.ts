@@ -46,7 +46,7 @@ test('AI-3 the admin chooses a provider and tests it with a sample photo', async
   await page.context().close();
 });
 
-test('AT-23, WEB-6, AI-6, BLK-3 to BLK-12 one photo of a cabinet adds seven items after a review', async ({ browser }) => {
+test('ITM-4, AT-23, WEB-6, AI-6, BLK-3 to BLK-12 one photo of a cabinet adds seven items after a review', async ({ browser }) => {
   const page = await as(browser, OWNER.email);
   await page.goto(`/places/${cabinet}`);
   await page.getByRole('link', { name: 'Add items here' }).click();

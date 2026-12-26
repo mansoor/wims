@@ -17,6 +17,7 @@ import { sendMail, type Mail } from './mail';
 import { nightly, scheduleNightly } from './maintenance';
 import { askLeakService, type LeakCheck } from './passwords';
 import { Photos } from './photos';
+import { exportRoutes } from './export';
 import { adminRoutes } from './routes-admin';
 import { authRoutes } from './routes-auth';
 import { coreRoutes } from './routes-core';
@@ -151,6 +152,7 @@ export async function buildApp({ config, db, keys, restart, leaked }: Start): Pr
   coreRoutes(app, deps);
   scanRoutes(app, deps);
   adminRoutes(app, deps);
+  exportRoutes(app, deps);
 
   if (config.webDir && existsSync(config.webDir)) {
     await app.register(fastifyStatic, {

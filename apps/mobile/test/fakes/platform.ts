@@ -52,6 +52,13 @@ export const notify = {
   scheduleReminders: async (list: Reminder[]) => void (scheduled.list = list),
   onReminder: () => () => undefined,
 };
+export const phoneLock = { can: true, opens: true, asked: 0 };
+export const lock = {
+  canLock: async () => phoneLock.can,
+  unlock: async () => (phoneLock.asked++, phoneLock.opens),
+};
+export const familyReply: { back: { code: string; verifier: string; error: string } | null; asked: string[] } = { back: null, asked: [] };
+export const family = { familySession: async (url: string) => (familyReply.asked.push(url), familyReply.back) };
 export const contacts = { pickContact: async () => ({ name: 'Omar', phone: '+1 555 0101', email: '' }) };
 export const reset = () => {
   files.clear();
@@ -59,4 +66,6 @@ export const reset = () => {
   sentPhotos.length = 0;
   droppedVideos.length = 0;
   scheduled.list = [];
+  Object.assign(phoneLock, { can: true, opens: true, asked: 0 });
+  Object.assign(familyReply, { back: null, asked: [] });
 };

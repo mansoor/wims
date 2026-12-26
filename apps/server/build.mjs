@@ -19,6 +19,7 @@ await build({
     '@fastify/*',
     'nodemailer',
     'tar',
+    'yazl',
     'drizzle-orm',
     'drizzle-orm/*',
     'zod',

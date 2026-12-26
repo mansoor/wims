@@ -184,7 +184,7 @@ function ChangePassword({ me, onClose }: { me: Me; onClose: () => void }) {
   const act = useAction();
   const [sent, setSent] = useState(false);
   return (
-    <Dialog title={t('Change password')} onClose={onClose}>
+    <Dialog title={me.hasPassword ? t('Change password') : t('Set a password')} onClose={onClose}>
       <p className="muted">{t('Your other devices will be signed out.')}</p>
       <Form
         onSubmit={() =>
@@ -197,20 +197,22 @@ function ChangePassword({ me, onClose }: { me: Me; onClose: () => void }) {
           })
         }
       >
-        <Field
-          label={t('Current password')}
-          type="password"
-          autoComplete="current-password"
-          error={fieldError(act, 'current')}
-          {...f.bind('current')}
-        />
+        {me.hasPassword && (
+          <Field
+            label={t('Current password')}
+            type="password"
+            autoComplete="current-password"
+            error={fieldError(act, 'current')}
+            {...f.bind('current')}
+          />
+        )}
         <NewPassword bind={f.bind} act={act} label={t('New password')} />
         <RestOfError act={act} />
         <Button type="submit" kind="primary" saves busy={act.busy}>
-          {t('Change password')}
+          {me.hasPassword ? t('Change password') : t('Set a password')}
         </Button>
       </Form>
-      {sent ? (
+      {!me.hasPassword ? null : sent ? (
         <p role="status">{t('A link is on its way to {email}.', { email: me.email })}</p>
       ) : me.emailOn ? (
         <Button

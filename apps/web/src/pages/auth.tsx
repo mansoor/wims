@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { cache, call, useAction, type Action, type Me } from '../api';
 import { Button, ErrorNote, Field, Form, Loading, Select, useForm } from '../ui';
+import { familyProblem } from '@wims/core';
 import { workspaceTypes } from './workspace';
 
 export type ServerState = { setupDone: boolean; signupOpen: boolean; emailOn: boolean; familySignIn: string };
@@ -118,10 +119,7 @@ export function SignIn({ state }: { state: ServerState }) {
       {failed && (
         <ErrorNote
           error={{
-            message:
-              failed === 'no-account'
-                ? t('No account here uses that sign-in. Ask for an invitation first.')
-                : t('The family sign-in didn’t work. Please try again.'),
+            message: familyProblem(failed),
           }}
         />
       )}

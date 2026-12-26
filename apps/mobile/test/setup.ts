@@ -3,6 +3,8 @@ jest.mock('../src/platform/secret', () => jest.requireActual<typeof import('./fa
 jest.mock('../src/platform/photos', () => jest.requireActual<typeof import('./fakes/platform')>('./fakes/platform').photos);
 jest.mock('../src/platform/notify', () => jest.requireActual<typeof import('./fakes/platform')>('./fakes/platform').notify);
 jest.mock('../src/platform/video', () => jest.requireActual<typeof import('./fakes/platform')>('./fakes/platform').video);
+jest.mock('../src/platform/lock', () => jest.requireActual<typeof import('./fakes/platform')>('./fakes/platform').lock);
+jest.mock('../src/platform/family', () => jest.requireActual<typeof import('./fakes/platform')>('./fakes/platform').family);
 jest.mock('../src/platform/contacts', () => jest.requireActual<typeof import('./fakes/platform')>('./fakes/platform').contacts);
 jest.mock('@expo-google-fonts/hanken-grotesk', () => ({ useFonts: () => [true, null] }));
 jest.mock('@expo-google-fonts/jetbrains-mono', () => ({}));

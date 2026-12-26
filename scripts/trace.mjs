@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8' })
   .split('\n')
-  .filter((f) => /\.(ts|tsx|mjs|js|ya?ml|swift)$/.test(f) && !f.includes('mockups') && f !== 'scripts/trace.mjs');
+  .filter((f) => /\.(ts|tsx|mjs|js|sh|ya?ml|swift)$/.test(f) && !f.includes('mockups') && f !== 'scripts/trace.mjs');
 const read = (f) => readFileSync(f, 'utf8');
 const requirements = [
   ...read('docs/requirements/WIMS requirements.md').matchAll(/^\| ([A-Z]{2,3}-\d+) \| (.+?) \| (Must|Should|Later) \|$/gm),
@@ -27,7 +27,7 @@ for (const line of plan.split('\n')) {
     for (const x of m[4].matchAll(/, (\d+)(?: to (\d+))?/g)) add(x[1], x[2]);
   }
 }
-const isTest = (f) => /\.test\.tsx?$|\.spec\.ts$|^e2e\/|maestro/.test(f);
+const isTest = (f) => /\.test\.tsx?$|\.spec\.ts$|^e2e\/|maestro|^scripts/check-/.test(f);
 const code = {};
 const tests = {};
 const manual = {};

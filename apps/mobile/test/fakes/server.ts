@@ -16,6 +16,7 @@ export class FakeServer {
   /** Scans the phone asked suggestions for. */
   asked: string[] = [];
   signedOut = false;
+  familySignIn = '';
   ai = { rooms: false, items: false, names: [] as string[], consent: '' };
   consent = '';
   get me() {
@@ -40,12 +41,13 @@ export class FakeServer {
       const signature = hex(ed25519.sign(identityMessage('server-1', url.searchParams.get('nonce')!), this.secretKey));
       return { serverId: 'server-1', name: 'WIMS', version: '1.0.0', api: 1, minApi: 1, publicKey: key, setupDone: true, signature };
     }
-    if (path === '/state') return { setupDone: true, signupOpen: false, emailOn: false, familySignIn: '' };
+    if (path === '/state') return { setupDone: true, signupOpen: false, emailOn: false, familySignIn: this.familySignIn };
     if (path === '/auth/sign-in') {
       if (body.password !== 'right password') throw new AppError('unauthorized', 'That email and password don’t match.');
       this.signedOut = false;
       return { token: 'token-1', me: this.me };
     }
+    if (path === '/auth/family/token') return { token: 'token-1', me: this.me };
     if (path === '/auth/sign-out') return { ok: true };
     if (this.signedOut) throw new AppError('unauthorized', 'Please sign in.');
     if (path === '/me') {

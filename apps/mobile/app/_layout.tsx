@@ -15,6 +15,7 @@ import { useEffect } from 'react';
 import { AppState, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { onReminder } from '../src/platform/notify';
+import { LockScreen } from '../src/lock';
 import { OfflineBar } from '../src/parts';
 import { ConflictSheet } from '../src/screens/more';
 import { Gate } from '../src/screens/start';
@@ -58,6 +59,7 @@ export default function Root() {
           </Gate>
         </View>
       </SheetLayer>
+      <LockScreen />
       <Toast toast={a.toast} onGone={dismiss} />
     </SafeAreaProvider>
   );

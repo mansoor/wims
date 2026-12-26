@@ -5,6 +5,7 @@ import {
   AppError,
   LIMITS,
   checkServer,
+  familyProblem,
   cleanAddress,
   colors,
   isLocalAddress,
@@ -17,6 +18,7 @@ import {
 } from '@wims/core';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Platform, View } from 'react-native';
+import { familySession } from '../platform/family';
 import { newId } from '../ids';
 import { request } from '../net';
 import { Scanner } from '../scanner';
@@ -218,7 +220,7 @@ function PasteLink({ go }: Go) {
 // --- Accounts ---
 type P = Go & { server: Server };
 /** Checks that this is still the same server, then sends. Nothing private goes to a server that can't prove it. */ // NET-4
-export async function send<T>(server: Server, method: string, path: string, body?: unknown): Promise<T> {
+async function reach(server: Server): Promise<string> {
   const tried = [...new Set([server.addresses.home, server.addresses.public, server.typed])].filter(Boolean);
   let problem: unknown = null;
   for (const address of tried) {
@@ -228,9 +230,19 @@ export async function send<T>(server: Server, method: string, path: string, body
       problem = e;
       continue;
     }
-    return request<T>(address, method, path, body);
+    return address;
   }
   throw problem;
+}
+export const send = async <T,>(server: Server, method: string, path: string, body?: unknown): Promise<T> =>
+  request<T>(await reach(server), method, path, body);
+/** Signs in on the family's own server, in the phone's browser. */ // ACC-11
+async function familySignIn(server: Server): Promise<Entered | null> {
+  const at = await reach(server);
+  const back = await familySession(`${at}/api/auth/family`);
+  if (!back) return null;
+  if (!back.code) throw new AppError('unauthorized', familyProblem(back.error));
+  return request<Entered>(at, 'POST', '/auth/family/token', { code: back.code, verifier: back.verifier });
 }
 export const fieldError = (act: Action, name: string) => (act.error?.data?.field === name ? act.error.message : null);
 export const RestOfError = ({ act }: { act: Action }) => <ErrorNote error={act.error?.data?.field ? null : act.error} />;
@@ -267,7 +279,7 @@ function SignInForm({ server, email, then }: { server: Server; email: string; th
     </>
   );
 }
-type State = { signupOpen: boolean; emailOn: boolean };
+type State = { signupOpen: boolean; emailOn: boolean; familySignIn: string };
 function SignIn({ go, server }: P) {
   const a = useApp();
   const [state, setState] = useState<State | null>(null);
@@ -275,6 +287,7 @@ function SignIn({ go, server }: P) {
     void send<State>(server, 'GET', '/state').then(setState, () => undefined);
   }, [server]);
   const waiting = a.store?.waiting() ?? 0;
+  const family = useAction();
   return (
     <Welcome big title={t('Sign in')}>
       {a.signedOut && a.me && (
@@ -290,6 +303,22 @@ function SignIn({ go, server }: P) {
         </Note>
       )}
       <SignInForm server={server} email={a.me?.email ?? ''} then={enter} />
+      {state?.familySignIn ? (
+        <>
+          <ErrorNote error={family.error} />
+          <Btn
+            busy={family.busy}
+            onPress={() =>
+              void family.run(async () => {
+                const r = await familySignIn(server);
+                if (r) await enter(r);
+              })
+            }
+          >
+            {state.familySignIn}
+          </Btn>
+        </>
+      ) : null}
       <Btn kind="text" onPress={() => go({ name: 'forgot' })}>
         {t('Forgot password?')}
       </Btn>

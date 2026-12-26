@@ -84,6 +84,12 @@ export class Auth {
     const ok = await p.verify({ hash: (row && row.password) || (await this.dummyHash), password });
     return ok && !!row;
   }
+  hasPassword = (userId: string) =>
+    !!this.db
+      .select()
+      .from(s.account)
+      .where(and(eq(s.account.userId, userId), eq(s.account.providerId, 'credential')))
+      .get();
   async setPassword(userId: string, password: string) {
     const hash = await (await this.lib.$context).password.hash(password);
     const now = new Date();
@@ -161,7 +167,7 @@ export class Auth {
   }
 
   // --- Links and codes that work once --- // ACC-6
-  makeToken(kind: 'reset' | 'code' | 'verify' | 'email', userId: string, minutes: number, data = ''): string {
+  makeToken(kind: 'reset' | 'code' | 'verify' | 'email' | 'family', userId: string, minutes: number, data = ''): string {
     // Letters and digits that are hard to mix up when read aloud.
     const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
     const token = kind === 'code' ? Array.from(randomBytes(10), (b) => alphabet[b % 31]).join('') : newToken();

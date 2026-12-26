@@ -10,6 +10,7 @@ import {
   mergeItems,
   moveAll,
   PLACE_KINDS,
+  placeGroups,
   placeNote,
   renumber,
   reviewGroups,
@@ -884,10 +885,14 @@ function PlacesReview({ scan, onDone }: { scan: Scan; onDone: (d: Done) => void 
   const [chosen, setChosen] = useState('');
   const [editing, setEditing] = useState('');
   const [drawing, setDrawing] = useState(false);
+  const [showSame, setShowSame] = useState(false);
   const act = useAction();
+  // SCN-8: after a rescan, only what is new or different asks for attention.
+  const { news, same } = placeGroups(list);
+  const shown = showSame ? list : news;
   const room = scan.placeName || draft.all.roomType || scan.title;
   const place = list.find((p) => p.id === editing);
-  const marks = list
+  const marks = shown
     .filter((p) => p.box)
     .map((p) => ({
       id: p.id,
@@ -903,11 +908,13 @@ function PlacesReview({ scan, onDone }: { scan: Scan; onDone: (d: Done) => void 
       title={room ? t('Check the {room}', { room: scan.placeId ? room : room.toLowerCase() }) : t('Check the room')}
       sub={
         list.length > 0 &&
-        tn(
-          list.length,
-          'We found {count} place. Rename it, or fix its outline.',
-          'We found {count} places. Rename any of them, or fix an outline.',
-        )
+        (news.length
+          ? tn(
+              news.length,
+              'We found {count} place. Rename it, or fix its outline.',
+              'We found {count} places. Rename any of them, or fix an outline.',
+            )
+          : t('Nothing new here. Everything we saw is already saved.'))
       }
       search={false}
       actions={<Discard scan={scan} draft={draft} />}
@@ -936,9 +943,9 @@ function PlacesReview({ scan, onDone }: { scan: Scan; onDone: (d: Done) => void 
               onChange={(e) => draft.set({ roomType: e.target.value })}
             />
           )}
-          {list.length > 0 && (
+          {shown.length > 0 && (
             <ul className="card rows">
-              {list.map((p) => {
+              {shown.map((p) => {
                 const note = placeNote(p);
                 return (
                   <li key={p.id} id={`row-${p.id}`} className={p.id === chosen ? 'row chosen' : 'row'}>
@@ -976,6 +983,13 @@ function PlacesReview({ scan, onDone }: { scan: Scan; onDone: (d: Done) => void 
                 );
               })}
             </ul>
+          )}
+          {same.length > 0 && (
+            <Button kind="text" aria-expanded={showSame} onClick={() => setShowSame(!showSame)}>
+              {showSame
+                ? t('Hide what is already saved')
+                : tn(same.length, 'Show {count} place that is already saved', 'Show {count} places that are already saved')}
+            </Button>
           )}
         </div>
       </div>

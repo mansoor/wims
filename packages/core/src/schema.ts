@@ -369,7 +369,7 @@ export type PlaceSuggestion = {
   sections: { kind: string; count: number; boxes: (Box | null)[] };
   confidence: number;
   accepted: boolean;
-  flag: '' | 'unsure' | 'known';
+  flag: '' | 'unsure' | 'known' | 'changed';
   /** The place already saved that this matches. */
   matchId: string | null;
   drawn: boolean;

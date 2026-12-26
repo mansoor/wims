@@ -6,7 +6,7 @@ import type { Readable } from 'node:stream';
 import { and, count, eq, isNull, max, ne } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { AppError, checkServer, cleanAddress, fields as f, notFound, t } from '@wims/core';
+import { AppError, checkServer, cleanAddress, fields as f, isLocalAddress, notFound, t } from '@wims/core';
 import { stageRestore } from './backup';
 import type { Deps, Req } from './deps';
 import { sendMail } from './mail';
@@ -34,6 +34,10 @@ const webAddress = z.union([
     .max(300)
     .regex(/^https?:\/\/[^\s]+$/, { error: () => t('That doesn’t look like a web address.') }),
 ]);
+/** The family sign-in decides who gets in, so nobody may be able to listen or change what it says. */ // NET-5
+const signInAddress = webAddress.refine((a) => !a.startsWith('http://') || isLocalAddress(a), {
+  error: () => t('The address must start with https:// so that sign-in details stay private.'),
+});
 const aiChoice = z.object({ provider: z.enum(AI_PROVIDERS), model: z.string().trim().max(200), address: webAddress });
 const settingsBody = z
   .object({
@@ -47,7 +51,7 @@ const settingsBody = z
       from: z.union([email, z.literal('')]),
     }),
     ai: z.object({ rooms: aiChoice, items: aiChoice.nullable(), monthlyLimit: z.number().int().min(0).max(1_000_000) }),
-    oidc: z.object({ issuer: webAddress, clientId: z.string().trim().max(300), label: f.short }),
+    oidc: z.object({ issuer: signInAddress, clientId: z.string().trim().max(300), label: f.short }),
     historyMonths: z.number().int().min(0).max(1200),
     backups: z.object({ on: z.boolean() }),
     /** Written, never read back. An empty text removes one. */

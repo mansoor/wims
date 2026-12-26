@@ -463,7 +463,9 @@ function FamilySignIn({ s, patch, onClose }: { s: Settings; patch: Patch; onClos
   return (
     <Dialog title={t('Family sign-in server')} onClose={onClose}>
       <p className="muted">
-        {t('For families with their own OpenID Connect server. People still need an invitation first, with the same email address.')}
+        {t(
+          'For families with their own OpenID Connect server. People still need an account or an invitation here with the same email address, and that server must say the address is confirmed.',
+        )}
       </p>
       <Form
         onSubmit={() =>
@@ -486,7 +488,11 @@ function FamilySignIn({ s, patch, onClose }: { s: Settings; patch: Patch; onClos
         />
         <Field label={t('Text on the button')} placeholder={t('Sign in with our family account')} {...f.bind('label')} />
         <p className="hint">
-          {t('Allow this return address there:')} {s.addresses.public || s.addresses.home || location.origin}/api/auth/family/done
+          {t('Allow this return address there:')}{' '}
+          {([s.addresses.public, s.addresses.home].filter(Boolean).join(' ') || location.origin)
+            .split(' ')
+            .map((a) => `${a}/api/auth/family/done`)
+            .join(', ')}
         </p>
         <Outcome act={act} />
         <Button type="submit" kind="primary" saves busy={act.busy}>

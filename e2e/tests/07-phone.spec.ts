@@ -83,6 +83,7 @@ test('WEB-8 every phone screen opens and passes the accessibility rules', async 
     /^Messages/,
     /^All items/,
     /^Transfers/,
+    /^Packing lists/,
     /^Activity/,
     /^Deleted items/,
     /^Workspace and members/,

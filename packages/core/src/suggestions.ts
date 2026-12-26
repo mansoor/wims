@@ -50,7 +50,7 @@ const placeSuggestion: z.ZodType<PlaceSuggestion> = z.object({
   sections: z.object({ kind: f.short, count: z.number().int().min(0).max(30), boxes: z.array(nullableBox).max(30) }),
   confidence: f.fraction,
   accepted: z.boolean(),
-  flag: z.enum(['', 'unsure', 'known']),
+  flag: z.enum(['', 'unsure', 'known', 'changed']),
   matchId: f.id.nullable(),
   drawn: z.boolean(),
 });
@@ -185,6 +185,8 @@ export function reviewItems(
   const shelves = o.placeId ? o.tree.children(o.placeId).filter((p) => p.type === 'section') : [];
   const here = o.placeId ? new Set(o.tree.subtree(o.placeId).map((p) => p.id)) : new Set<string>();
   const already = o.known.filter((k) => k.placeId && here.has(k.placeId));
+  // What is in a closed bin can't be seen, so it isn't missed either.
+  const inSight = new Set([o.placeId, ...shelves.map((p) => p.id)]);
   const seen = new Set<string>();
   const items: ItemSuggestion[] = [];
   for (const k of kept) {
@@ -222,7 +224,7 @@ export function reviewItems(
     items,
     places: [],
     roomType: '',
-    goneItemIds: already.length && seen.size ? already.filter((a) => !seen.has(a.id)).map((a) => a.id) : [],
+    goneItemIds: already.length && seen.size ? already.filter((a) => inSight.has(a.placeId) && !seen.has(a.id)).map((a) => a.id) : [],
   };
 }
 const rowOf = (b: Box | null) => (b ? Math.round((b.y + b.h) * 5) : 0);
@@ -255,6 +257,7 @@ export function reviewPlaces(
     const fresh = () => suggestPlaceName({ type: p.type, kind: p.kind, color: p.color, label: p.label }, plain);
     const match = existing.find((e) => !used.has(e.id) && e.type === p.type && sameKind(e, p));
     if (match) used.add(match.id);
+    const had = match ? o.tree.children(match.id).filter((c) => c.type === 'section').length : 0;
     const name = match?.name ?? fresh();
     if (!match) plain.push(name);
     return {
@@ -273,7 +276,7 @@ export function reviewPlaces(
       sections: { kind: p.sectionKind || 'shelf', count: p.sectionCount, boxes: p.sectionBoxes },
       confidence: p.confidence,
       accepted: p.confidence >= SURE_AT,
-      flag: p.confidence < SURE_AT ? 'unsure' : match ? 'known' : '',
+      flag: p.confidence < SURE_AT ? 'unsure' : !match ? '' : p.sectionCount > had ? 'changed' : 'known',
       matchId: match?.id ?? null,
       drawn: false,
     };
@@ -378,8 +381,19 @@ export function placeNote(p: PlaceSuggestion): { text: string; alert: boolean } 
         : /hook/.test(kind)
           ? tn(count, '{count} hook', '{count} hooks')
           : tn(count, '{count} shelf', '{count} shelves');
-  return { text: [p.flag === 'known' && t('Already saved'), inside].filter(Boolean).join(' · ') || p.landmark || p.label, alert: false };
+  return {
+    text:
+      [p.flag === 'known' && t('Already saved'), p.flag === 'changed' && t('Already saved, now has'), inside].filter(Boolean).join(' · ') ||
+      p.landmark ||
+      p.label,
+    alert: false,
+  };
 }
+/** After a rescan, what is new or different is asked about. The rest only needs to be there on request. */ // SCN-8
+export const placeGroups = (list: PlaceSuggestion[]) => ({
+  news: list.filter((p) => p.flag !== 'known'),
+  same: list.filter((p) => p.flag === 'known'),
+});
 /** The person has looked at it and says it's right. */
 export const confirmItem = (list: ItemSuggestion[], id: string, set: Partial<ItemSuggestion> = {}): ItemSuggestion[] =>
   list.map((i) => {

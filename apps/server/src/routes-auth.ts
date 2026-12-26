@@ -6,6 +6,7 @@ import { COOKIE, cleanEmail, newId, newToken, type SignedIn } from './auth';
 import { ctxFor, type Deps, type Req } from './deps';
 import { email, parse, password, personName } from './parse';
 import { checkPassword } from './passwords';
+import { familyRoutes } from './routes-family';
 import * as s from './schema';
 
 const DAY = 86_400_000;
@@ -33,11 +34,7 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
       email: user.email,
       emailVerified: user.emailVerified,
       isAdmin: info.isAdmin,
-      hasPassword: !!db
-        .select()
-        .from(s.account)
-        .where(and(eq(s.account.userId, userId), eq(s.account.providerId, 'credential')))
-        .get(),
+      hasPassword: auth.hasPassword(userId),
       prefs: { ...defaultPrefs, lastWorkspaceId: null, aiConsent: '', ...info.prefs },
       emailOn: settings.emailOn,
       addresses: settings.get('addresses'),
@@ -186,8 +183,10 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
   });
   app.post('/api/me/password', async (req: Req) => {
     const who = auth.requireUser(req);
-    const a = parse(z.object({ current: password, password }), req.body);
-    await confirmPassword(who, a.current, req.ip);
+    const a = parse(z.object({ current: z.string().max(200).default(''), password }), req.body);
+    // Someone who came in through the family sign-in has none yet, so a fresh sign-in counts instead. (ACC-11)
+    if (auth.hasPassword(who.userId)) await confirmPassword(who, a.current, req.ip);
+    else needFreshSession(who);
     const user = auth.user(who.userId)!;
     await checkPassword(a.password, [user.name, user.email.split('@')[0]!], d.leaked);
     await auth.setPassword(who.userId, a.password);
@@ -195,7 +194,13 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
     tellPerson(who.userId, 'password_changed', user.email, t('Your password was changed'));
     return { ok: true };
   });
+  const needFreshSession = (who: SignedIn) => {
+    const row = db.select().from(s.session).where(eq(s.session.id, who.sessionId)).get();
+    if (!row || Date.now() - +row.createdAt > 15 * 60_000)
+      throw new AppError('invalid', t('To set your first password, sign out and in again, then come back here.'));
+  };
   const confirmPassword = async (who: SignedIn, value: string, ip: string) => {
+    if (!auth.hasPassword(who.userId)) throw invalid(t('You have no password here yet. Set one first, then try again.'));
     throttle.check('confirm', who.userId, ip);
     if (await auth.passwordMatches(who.userId, value)) return throttle.clear('confirm', who.userId, ip);
     throttle.fail('confirm', who.userId, ip);
@@ -537,5 +542,17 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
     });
     sendVerification(id);
     return { ...(await signedIn(req, reply, id)), workspaceId };
+  });
+
+  familyRoutes(app, d, {
+    signedIn,
+    join,
+    invited: (address) =>
+      db
+        .select()
+        .from(s.invitations)
+        .where(eq(s.invitations.email, address))
+        .all()
+        .filter((i) => usable(i)),
   });
 }

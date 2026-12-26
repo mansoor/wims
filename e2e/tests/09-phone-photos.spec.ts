@@ -50,7 +50,7 @@ test.beforeAll(async ({ browser }) => {
 });
 test.afterAll(() => host.stop());
 
-test('BLK-1, BLK-2, AT-23 the Add button opens the camera for a whole shelf, and seven items are added after a review', async () => {
+test('ITM-4, BLK-1, BLK-2, AT-23 the Add button opens the camera for a whole shelf, and seven items are added after a review', async () => {
   await tab(maya, /^Add/);
   await expect(text('Photograph a shelf')).toBeVisible();
   await expect(maya.getByRole('tab', { name: 'Whole shelf' })).toHaveAttribute('aria-selected', 'true');

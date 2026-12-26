@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { askToNotify } from '../platform/notify';
 import { app, useAction, useApp, type Me } from '../state';
 import { Btn, Card, Check, ErrorNote, Field, Muted, Note, Outcome, Row, Rows, Screen, Section, Sheet, Txt, useForm } from '../ui';
+import { LockSetting } from '../lock';
 import { SignOut } from './more';
 import { fieldError, NewPassword, passwordProps, RestOfError, samePasswords } from './start';
 import { useFetch } from './workspace';
@@ -88,6 +89,7 @@ export function Account() {
           </Card>
         </Section>
       )}
+      <LockSetting />
       {/* ACC-9 */}
       <Section title={t('Signed-in devices')}>
         <ErrorNote error={sessions.error} />
@@ -133,9 +135,11 @@ function ChangePassword({ me, onClose }: { me: Me; onClose: () => void }) {
   const act = useAction();
   const [sent, setSent] = useState(false);
   return (
-    <Sheet title={t('Change password')} onClose={onClose}>
+    <Sheet title={me.hasPassword ? t('Change password') : t('Set a password')} onClose={onClose}>
       <Muted>{t('Your other devices will be signed out.')}</Muted>
-      <Field label={t('Current password')} error={fieldError(act, 'current')} {...passwordProps} {...f.bind('current')} />
+      {me.hasPassword && (
+        <Field label={t('Current password')} error={fieldError(act, 'current')} {...passwordProps} {...f.bind('current')} />
+      )}
       <NewPassword bind={f.bind} act={act} label={t('New password')} />
       <RestOfError act={act} />
       <Btn
@@ -148,14 +152,15 @@ function ChangePassword({ me, onClose }: { me: Me; onClose: () => void }) {
               current: f.values.current,
               password: f.values.password,
             });
+            app.setMe({ ...me, hasPassword: true });
             onClose();
             app.say(t('Password changed. Your other devices were signed out.'));
           })
         }
       >
-        {t('Change password')}
+        {me.hasPassword ? t('Change password') : t('Set a password')}
       </Btn>
-      {sent ? (
+      {!me.hasPassword ? null : sent ? (
         <Note>{t('A link is on its way to {email}.', { email: me.email })}</Note>
       ) : me.emailOn ? (
         <Btn kind="text" onPress={() => void act.run(async () => (await app.net!.call('POST', '/me/reset-link'), setSent(true)))}>

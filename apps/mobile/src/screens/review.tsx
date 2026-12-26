@@ -11,6 +11,7 @@ import {
   itemNote,
   mergeItems,
   moveAll,
+  placeGroups,
   placeNote,
   renumber,
   reviewGroups,
@@ -806,13 +807,17 @@ function PlacesReview({ scan, onDone }: { scan: Scan; onDone: (d: Done) => void 
   const [chosen, setChosen] = useState('');
   const [editing, setEditing] = useState('');
   const [drawing, setDrawing] = useState(false);
+  const [showSame, setShowSame] = useState(false);
   const act = useAction();
+  // SCN-8: after a rescan, only what is new or different asks for attention.
+  const { news, same } = placeGroups(list);
+  const shown = showSame ? list : news;
   const router = useRouter();
   const typed = draft.all.roomType || scan.title;
   const room = scan.placeName || typed;
   const inText = scan.placeId ? room : room.toLowerCase();
   const place = list.find((p) => p.id === editing);
-  const marks = list
+  const marks = shown
     .filter((p) => p.box)
     .map((p) => ({
       id: p.id,
@@ -829,11 +834,13 @@ function PlacesReview({ scan, onDone }: { scan: Scan; onDone: (d: Done) => void 
       right={<Discard scan={scan} draft={draft} />}
       sub={
         list.length > 0 &&
-        tn(
-          list.length,
-          'We found {count} place. Rename it, or fix its outline.',
-          'We found {count} places. Rename any of them, or fix an outline.',
-        )
+        (news.length
+          ? tn(
+              news.length,
+              'We found {count} place. Rename it, or fix its outline.',
+              'We found {count} places. Rename any of them, or fix an outline.',
+            )
+          : t('Nothing new here. Everything we saw is already saved.'))
       }
       foot={
         <>
@@ -865,9 +872,9 @@ function PlacesReview({ scan, onDone }: { scan: Scan; onDone: (d: Done) => void 
       {!scan.placeId && (
         <Field label={t('What room is this?')} maxLength={LIMITS.name} value={typed} onChangeText={(roomType) => draft.set({ roomType })} />
       )}
-      {list.length > 0 && (
+      {shown.length > 0 && (
         <Rows>
-          {list.map((p) => (
+          {shown.map((p) => (
             <Line1
               key={p.id}
               n={p.n}
@@ -909,6 +916,13 @@ function PlacesReview({ scan, onDone }: { scan: Scan; onDone: (d: Done) => void 
             />
           ))}
         </Rows>
+      )}
+      {same.length > 0 && (
+        <Btn kind="text" onPress={() => setShowSame(!showSame)}>
+          {showSame
+            ? t('Hide what is already saved')
+            : tn(same.length, 'Show {count} place that is already saved', 'Show {count} places that are already saved')}
+        </Btn>
       )}
       {scan.photos.length < LIMITS.scanPhotos && scan.status !== 'ready' && (
         <Btn onPress={() => router.push({ pathname: '/scan/room', params: { scan: scan.id } })}>{t('Go on scanning this room')}</Btn>

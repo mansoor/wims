@@ -68,7 +68,7 @@ export function planReminders(
         out.push({
           id: `${x.id}.return`,
           at: on(x.returnOn, 0),
-          url: '/transfers',
+          url: '/transfer',
           title: t('Time to bring back {item}', { item: x.summary.title }),
           body: t('You asked to be reminded today.'),
         });

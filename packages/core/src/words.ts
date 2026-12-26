@@ -1,3 +1,5 @@
+import { t } from './i18n';
+
 /** Small text helpers shared by naming, search and duplicate checks. */
 const IRREGULAR: Record<string, string> = {
   shelves: 'shelf',
@@ -81,3 +83,13 @@ export const isPlural = (name: string) => {
 };
 /** "Cordless drill" becomes "cordless drill", but "HDMI cable" stays. */
 export const midSentence = (name: string) => (/^\p{Lu}[\p{Ll}'’-]*(\s|,|$)/u.test(name) ? name[0]!.toLowerCase() + name.slice(1) : name);
+
+/** Why coming back from the family's own sign-in server didn't work. */ // ACC-11
+export const familyProblem = (code: string) =>
+  code === 'no-account'
+    ? t('No account here uses that sign-in. Ask for an invitation first.')
+    : code === 'unverified'
+      ? t('Your family sign-in server hasn’t confirmed your email address yet, so it can’t be used here.')
+      : code === 'disabled'
+        ? t('This account is turned off. Ask the server admin.')
+        : t('The family sign-in didn’t work. Please try again.');

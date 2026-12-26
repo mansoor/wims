@@ -57,6 +57,7 @@ export function More() {
     ['/messages', 'bell', t('Messages'), unread ? t('{n} new', { n: unread }) : ''],
     ['/items', 'list', t('All items')],
     ['/transfer', 'truck', t('Transfers')],
+    ['/packing', 'box', t('Packing lists')],
     ...(edits
       ? ([
           ['/activity', 'clock', t('Activity')],
