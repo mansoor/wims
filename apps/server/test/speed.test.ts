@@ -116,5 +116,6 @@ describe('speed with 20 accounts, 10 workspaces and 10,000 items in each', () =>
     expect(hit.items[0]!.name).toBe('Red violin');
     await timed('phone search all', 1000, () => phone.read('search', { q: 'garden kettle' }));
     await timed('phone sync', 1000, () => phone.sync());
-  });
+    // Putting 100,000 items on a new phone happens once and has no target, but takes longer than the usual limit on a slow computer.
+  }, 180_000);
 });

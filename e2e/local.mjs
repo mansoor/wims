@@ -2,7 +2,7 @@
 // In Docker those are copies of the real server image, named in WIMS_SERVERS. Elsewhere they are started here from source.
 // node local.mjs [part of a file name ...]
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,13 +14,20 @@ const wanted = process.argv.slice(2);
 const files = readdirSync('tests').filter((f) => f.endsWith('.spec.ts') && (!wanted.length || wanted.some((w) => f.includes(w))));
 const test = (file, n, url) =>
   new Promise((done) => {
-    const p = spawn(process.execPath, [cli, 'test', file, '--output', `test-results/${ready ? '' : 'local-'}${n}`], {
+    // In Docker on Windows the results folder is shared with Windows, where the browser can't finish saving a download.
+    const work = ready ? join(tmpdir(), `results-${n}`) : `test-results/local-${n}`;
+    const p = spawn(process.execPath, [cli, 'test', file, '--output', work], {
       env: { ...process.env, WIMS_URL: url },
     });
     let out = '';
     p.stdout.on('data', (d) => (out += d));
     p.stderr.on('data', (d) => (out += d));
-    p.on('close', (c) => (console.log(out), done(c)));
+    p.on('close', (c) => {
+      console.log(out);
+      if (ready) rmSync(`test-results/${n}`, { recursive: true, force: true });
+      if (ready && existsSync(work)) cpSync(work, `test-results/${n}`, { recursive: true });
+      done(c);
+    });
   });
 async function run(file, n) {
   const port = String(7441 + n);

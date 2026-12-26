@@ -122,6 +122,8 @@ The development app runs on the build computer with sample data: <http://localho
 
 ## Log (newest first, one line per finished task)
 
+- 2026-12-26: Full test run in Docker on this computer: the download test failed because Chromium can't save into a folder shared with Windows (results are now copied out afterwards); the speed tests run by themselves, and a search that finds nothing takes less than half as long as before.
+- 2026-12-26: Phone fields say once more what they hold when they are left or sent: on an overloaded iPhone simulator, very fast typing reached the field but not the form.
 - 2026-12-26: The Enter key on the phone's sign-in sends exactly what was typed; on a slow phone the last letters could be missing.
 - 2026-12-26: `pnpm dev` showed an empty page, because the web container could not write its cache; fixed. The drawn sample photos have readable labels again.
 - 2026-12-26: README and guides, release and TestFlight workflows, signing key, version 1.0.0. The HTTPS add-on got a certificate from Let's Encrypt's own test server; every command in the backup guide was run.

@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import { inChunks } from './commands-transfers';
 import type { Db } from './engine';
 import { relatedWords } from './everyday-words';
 import { allowedErrors, editDistance, plain, singular, wordsOf } from './words';
@@ -14,6 +15,12 @@ function trigrams(word: string): string[] {
 }
 /** The same words come up in thousands of names, so each pair is compared once per search. */
 type Known = Map<string, Map<string, number>>;
+/** Each error can put in at most one letter that wasn't there, so words that lack more letters need no closer look. */
+function lacksLetters(term: string, w: string, allowed: number): boolean {
+  let missing = 0;
+  for (const c of term) if (!w.includes(c) && ++missing > allowed) return true;
+  return false;
+}
 function wordScore(known: Known, term: string, text: string[], weight: number): number {
   let before = known.get(term);
   if (!before) known.set(term, (before = new Map()));
@@ -30,7 +37,10 @@ function wordScore(known: Known, term: string, text: string[], weight: number): 
     else if (term.length >= 4 && w.includes(term)) v = 0.6;
     else {
       const allowed = allowedErrors(term.length);
-      const d = allowed ? editDistance(term, w.length > term.length + 1 ? w.slice(0, term.length) : w, allowed) : 9;
+      const d =
+        allowed && !lacksLetters(term, w, allowed)
+          ? editDistance(term, w.length > term.length + 1 ? w.slice(0, term.length) : w, allowed)
+          : 9;
       if (d <= allowed) v = 0.7 - d * 0.15;
     }
     before.set(w, v);
@@ -81,11 +91,22 @@ export function searchIds(db: Db, workspaceIds: string[], text: string, pathOf: 
     if (!list) paths.set(placeId, (list = pathOf(placeId).flatMap((n) => plain(n).split(' ').map(singular))));
     return list;
   };
+  // Names share most of their words, so each is taken apart once.
+  const parts = new Map<string, string[]>();
+  const wordsIn = (name: string) => {
+    const out: string[] = [];
+    for (const piece of name.split(' ')) {
+      let list = parts.get(piece);
+      if (!list) parts.set(piece, (list = (/^[a-z0-9]+$/.test(piece) ? [piece] : plain(piece).split(' ').filter(Boolean)).map(singular)));
+      for (const w of list) out.push(w);
+    }
+    return out;
+  };
   const seen = new Map<string, Hit>();
   const score = (rows: Row[], words: string[], every: boolean, factor: number) => {
     for (const r of rows) {
       if (seen.has(r.id)) continue;
-      const nameWords = plain(r.name).split(' ').map(singular);
+      const nameWords = wordsIn(r.name);
       const bodyWords = r.body === '' ? [] : plain(r.body).split(' ').map(singular);
       const own = words.map((w) => Math.max(wordScore(known, w, nameWords, 1), wordScore(known, w, bodyWords, 0.55)));
       if (!own.some((v) => v > 0)) continue;
@@ -105,10 +126,23 @@ export function searchIds(db: Db, workspaceIds: string[], text: string, pathOf: 
   score(rows, terms, true, 1);
   // Swapped letters in a short word share no three-letter group, so read every name when little was found.
   if (seen.size < 3 && terms.some((w) => w.length >= 4)) {
-    const everything = (table: 'items' | 'places') =>
-      db.all<Row>(
-        sql`SELECT ${table === 'items' ? 'item' : 'place'} AS kind, id, name, '' AS body, ${sql.raw(table === 'items' ? 'place_id' : 'parent_id')} AS place_id FROM ${sql.raw(table)} WHERE deleted_at IS NULL AND workspace_id IN (${inWorkspaces})`,
+    const everything = (table: 'items' | 'places') => {
+      const from = sql`FROM ${sql.raw(table)} WHERE deleted_at IS NULL AND workspace_id IN (${inWorkspaces})`;
+      // All names in one piece are much faster to read than thousands of rows.
+      const [all] = db.all<{ names: string }>(sql`SELECT json_group_array(DISTINCT name) AS names ${from}`);
+      const names = (JSON.parse(all?.names ?? '[]') as string[]).filter((name) => {
+        const words = wordsIn(name);
+        return terms.some((term) => wordScore(known, term, words, 1) > 0);
+      });
+      return inChunks(names, (some) =>
+        db.all<Row>(
+          sql`SELECT ${table === 'items' ? 'item' : 'place'} AS kind, id, name, '' AS body, ${sql.raw(table === 'items' ? 'place_id' : 'parent_id')} AS place_id ${from} AND name IN (${sql.join(
+            some.map((n) => sql`${n}`),
+            sql`, `,
+          )})`,
+        ),
       );
+    };
     score([...everything('items'), ...everything('places')], terms, true, 0.9);
   }
   // Things kept in a place whose name matches, such as everything in "Camping bin".

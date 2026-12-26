@@ -393,6 +393,20 @@ export function useForm<V extends Record<string, string>>(first: V) {
     bind: (key: keyof V & string) => ({ value: values[key]!, onChangeText: (v: string) => setValues((old) => ({ ...old, [key]: v })) }),
   };
 }
+/**
+ * A slow iPhone can lose some of the changes of very fast typing, although the field shows them.
+ * So the field says once more what it holds when it is left or sent.
+ */
+const withFinalText = (p: TextInputProps): TextInputProps => {
+  const tell = (text: unknown) => {
+    if (typeof text === 'string' && text !== p.value) p.onChangeText?.(text);
+  };
+  return {
+    ...p,
+    onEndEditing: (e) => (tell(e.nativeEvent.text), p.onEndEditing?.(e)),
+    onSubmitEditing: (e) => (tell(e.nativeEvent.text), p.onSubmitEditing?.(e)),
+  };
+};
 export function Field({ label, hint, error, multiline, ...p }: TextInputProps & { label: string; hint?: string; error?: string | null }) {
   return (
     <View style={{ gap: 6 }}>
@@ -405,7 +419,7 @@ export function Field({ label, hint, error, multiline, ...p }: TextInputProps & 
         accessibilityHint={error ?? hint}
         placeholderTextColor={colors.muted}
         multiline={multiline}
-        {...p}
+        {...withFinalText(p)}
         style={[
           s.input,
           font(),
@@ -433,7 +447,7 @@ export const Search = ({ label, ...p }: TextInputProps & { label: string }) => (
       placeholderTextColor={colors.muted}
       returnKeyType="search"
       autoCorrect={false}
-      {...p}
+      {...withFinalText(p)}
       style={[{ flex: 1, fontSize: 17, color: colors.ink, paddingVertical: 14, outlineStyle: 'none' } as object, font()]}
     />
     {p.value ? <IconBtn icon="x" label={t('Clear')} onPress={() => p.onChangeText?.('')} /> : null}

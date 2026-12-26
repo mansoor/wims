@@ -81,7 +81,7 @@ export async function connect(a: Addresses): Promise<{ server: Server; setupDone
   let problem: unknown = null;
   for (const address of [a.home, a.public].filter(Boolean)) {
     try {
-      const info = await checkServer(address, { fetch, nonce: newId() });
+      const info = await checkServer(address, { fetch, nonce: newId(), timeoutMs: 20_000 });
       if (info.minApi > API_LEVEL) throw new AppError('version', t('This app is too old for that server. Please update the app.'));
       return { server: { addresses: a, key: info.publicKey, id: info.serverId, typed: address }, setupDone: info.setupDone };
     } catch (e) {

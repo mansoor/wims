@@ -161,6 +161,13 @@ jobs:
           xcrun simctl boot "$DEVICE"
           xcrun simctl bootstatus "$DEVICE" -b
           echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
+          # A new simulator is busy for minutes. Testing before that measures only the runner.
+          for i in $(seq 40); do
+            LOAD=$(sysctl -n vm.loadavg | awk '{ print int($2) }')
+            echo "Load $LOAD"
+            [ "$LOAD" -lt 6 ] && break
+            sleep 10
+          done
       - name: Open, connect, sign in, find an item
         timeout-minutes: 20
         env:

@@ -95,8 +95,10 @@ if (action === 'dev') {
       });
     });
   const results = [];
+  // The server's tests measure speed, so nothing else of ours may run beside them.
+  if (wanted.includes('api')) results.push(await one('api'));
   // Two at a time keeps memory use reasonable on a laptop.
-  const queue = [...wanted];
+  const queue = wanted.filter((name) => name !== 'api');
   await Promise.all(
     [0, 1].map(async () => {
       while (queue.length) results.push(await one(queue.shift()));

@@ -43,6 +43,13 @@ it('ACC-1 the Enter key sends all that was typed, also when the phone is slow', 
   await fireEvent(screen.getByLabelText('Password'), 'submitEditing', { nativeEvent: { text: 'right password' } });
   expect(await screen.findByRole('button', { name: 'Switch workspace. Now in Primary house' })).toBeTruthy();
 });
+it('a field that is left says what it holds, also when changes were lost', async () => {
+  await newPhone();
+  await type('Server address', 'h');
+  await fireEvent(screen.getByLabelText('Server address'), 'endEditing', { nativeEvent: { text: 'home.example.test' } });
+  await press('Connect');
+  expect(await screen.findByLabelText('Password')).toBeTruthy();
+});
 it('signs in and shows this person’s things', async () => {
   await signedIn();
   expect(screen.getByRole('button', { name: 'Switch workspace. Now in Primary house' })).toBeTruthy();
