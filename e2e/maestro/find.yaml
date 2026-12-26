@@ -1,0 +1,38 @@
+# The short test for real phone systems: open, connect to a server, sign in, find an item, see the way.
+appId: app.homeitems.mobile
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    permissions: { all: allow }
+- extendedWaitUntil:
+    visible: Where is your WIMS server.*
+    timeout: 60000
+- tapOn: { id: Server address }
+- inputText: http://localhost:7430
+- hideKeyboard
+- tapOn: Connect
+- extendedWaitUntil:
+    visible: { id: Email }
+    timeout: 30000
+- tapOn: { id: Email }
+- inputText: maya@example.com
+- hideKeyboard
+- tapOn: { id: Password }
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: { id: sign-in }
+- extendedWaitUntil:
+    visible: What are you looking for.*
+    timeout: 60000
+- takeScreenshot: phone-find
+- tapOn: { id: Search items and places }
+- inputText: drlil
+- hideKeyboard
+- tapOn: Cordless drill.*
+- extendedWaitUntil:
+    visible: In the garage, go to Metal rack 1.*
+    timeout: 20000
+- takeScreenshot: phone-directions
+- tapOn: 3\. Bin
+- assertVisible: Open the blue Drills bin.*

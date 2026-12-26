@@ -1,4 +1,4 @@
-import { APP_NAME, APP_TAGLINE, t, type AppError, type IconName } from '@wims/core';
+import { APP_NAME, APP_TAGLINE, t, wantedNotices, type AppError, type IconName } from '@wims/core';
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router';
@@ -12,6 +12,7 @@ import { ItemMissing, ItemPage } from './pages/item';
 import { Items, Trash } from './pages/items';
 import { Loans, PersonPage } from './pages/loans';
 import { Messages, More } from './pages/more';
+import { AddShelf, ScanPage } from './pages/scan';
 import { Places } from './pages/places';
 import { SendPage, Transfers } from './pages/transfers';
 import { NewWorkspace, WorkspacePage } from './pages/workspace';
@@ -83,6 +84,8 @@ function Inside({ me }: { me: Me }) {
                   <Route path="/items/:id" element={<ItemPage />} />
                   <Route path="/items/:id/missing" element={<ItemMissing />} />
                   <Route path="/add" element={<AddItem />} />
+                  <Route path="/add/shelf" element={<AddShelf />} />
+                  <Route path="/scans/:id" element={<ScanPage />} />
                   <Route path="/loans" element={<Loans />} />
                   <Route path="/people/:id" element={<PersonPage />} />
                   <Route path="/transfers" element={<Transfers />} />
@@ -136,7 +139,7 @@ function Frame({ children }: { children: ReactNode }) {
   const { me, edits } = useSpace();
   const online = useOnline();
   const notices = useRead('notice.list', {});
-  const unread = notices.data?.filter((n) => !n.readAt).length ?? 0;
+  const unread = wantedNotices(notices.data ?? [], me.prefs).filter((n) => !n.readAt).length;
   const path = useLocation().pathname;
   useEffect(() => {
     // Newer browsers return a promise here, which React must not see.

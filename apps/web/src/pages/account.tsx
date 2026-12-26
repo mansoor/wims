@@ -1,4 +1,4 @@
-import { t, whenText, type AppError } from '@wims/core';
+import { t, whenInText, type AppError } from '@wims/core';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { cache, call, signOut, useAction, useGet, type Me } from '../api';
@@ -115,7 +115,7 @@ function AccountView({ me }: { me: Me }) {
                     <span className="body">
                       <b>{deviceName(x.device)}</b>
                       <small>
-                        {x.current ? t('This device') : t('Last used {when}', { when: whenText(x.lastUsed) })}
+                        {x.current ? t('This device') : t('Last used {when}', { when: whenInText(x.lastUsed) })}
                         {x.address && ` · ${x.address}`}
                       </small>
                     </span>
@@ -152,6 +152,20 @@ function AccountView({ me }: { me: Me }) {
           />
           <Check label={t('Invitations')} checked={me.prefs.invitations} onChange={(e) => pref('invitations', e.target.checked)} />
         </section>
+        {me.ai.names.length > 0 && (
+          <section className="card pad stack tight">
+            <h2>{t('Suggestions from photos')}</h2>
+            <Check
+              label={t('Send my photos to {names} for name suggestions', { names: me.ai.names.join(', ') })}
+              checked={me.prefs.aiConsent === me.ai.consent}
+              onChange={(e) =>
+                void act.run(async () =>
+                  saveMe(await call<Me>('PATCH', '/me', { prefs: { aiConsent: e.target.checked ? me.ai.consent : '' } })),
+                )
+              }
+            />
+          </section>
+        )}
         <section className="line">
           <Button kind="danger" saves onClick={() => setOpen('delete')}>
             {t('Delete my account')}

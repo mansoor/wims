@@ -136,6 +136,7 @@ export type Me = {
   addresses: Addresses;
   serverId: string;
   historyMonths: number;
+  ai: { rooms: boolean; items: boolean; names: string[]; consent: string };
 };
 export type Space = ResultOf<'workspace.list'>['workspaces'][number];
 export const canEdit = (role: Role | undefined) => role === 'member' || role === 'owner';

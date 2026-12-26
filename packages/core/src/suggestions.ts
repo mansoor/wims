@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { PLACE_TYPES } from './config';
 import * as f from './fields';
 import { area, center, cleanBox, contains, overlap } from './geometry';
-import { t } from './i18n';
+import { t, tn } from './i18n';
 import { suggestPlaceName } from './naming';
 import type { Box, ItemSuggestion, Place, PlaceSuggestion, ScanSuggestions } from './schema';
 import type { Tree } from './tree';
@@ -347,3 +347,74 @@ export const splitItemSuggestion = (
   );
 export const tickedCount = (list: ItemSuggestion[]) =>
   list.filter((i) => i.on && i.flag !== 'gone' && !(i.duplicateOf && i.duplicateChoice === 'skip')).length;
+
+// --- What the review screens show, the same on phone and web ---
+/** Unsure ones and possible duplicates come first. */ // BLK-7
+export const reviewGroups = (list: ItemSuggestion[]) => ({
+  check: list.filter((i) => i.flag),
+  fine: list.filter((i) => !i.flag),
+});
+/** The line under a suggestion: why to check it, or where it goes. */
+export function itemNote(i: ItemSuggestion, shelves: { id: string; name: string }[]): { text: string; alert: boolean } {
+  if (!i.name.trim()) return { text: t('Needs a name'), alert: true };
+  if (i.duplicateOf && i.duplicateChoice === 'add')
+    return { text: t('Adds to the {n} you have in {place}', { n: i.duplicateOf.quantity, place: i.duplicateOf.place }), alert: false };
+  if (i.flag === 'duplicate' && i.duplicateOf)
+    return { text: t('You have {n} in {place}', { n: i.duplicateOf.quantity, place: i.duplicateOf.place }), alert: true };
+  if (i.flag === 'unsure') return { text: t('Not sure what this is'), alert: true };
+  const shelf = shelves.find((s) => s.id === i.placeId)?.name;
+  if (i.container) return { text: [shelf, t('A box that can hold things')].filter(Boolean).join(' · '), alert: false }; // BLK-16
+  return { text: shelf ?? i.category, alert: false };
+}
+export function placeNote(p: PlaceSuggestion): { text: string; alert: boolean } {
+  if (p.flag === 'unsure' && !p.accepted) return { text: t('Please check'), alert: true };
+  const { kind, count } = p.sections;
+  const inside = !count
+    ? ''
+    : /drawer/.test(kind)
+      ? tn(count, '{count} drawer', '{count} drawers')
+      : /door/.test(kind)
+        ? tn(count, '{count} door', '{count} doors')
+        : /hook/.test(kind)
+          ? tn(count, '{count} hook', '{count} hooks')
+          : tn(count, '{count} shelf', '{count} shelves');
+  return { text: [p.flag === 'known' && t('Already saved'), inside].filter(Boolean).join(' · ') || p.landmark || p.label, alert: false };
+}
+/** The person has looked at it and says it's right. */
+export const confirmItem = (list: ItemSuggestion[], id: string, set: Partial<ItemSuggestion> = {}): ItemSuggestion[] =>
+  list.map((i) => {
+    if (i.id !== id) return i;
+    const next = { ...i, ...set };
+    return { ...next, flag: '', on: !!next.name.trim() && !(next.duplicateOf && next.duplicateChoice === 'skip') };
+  });
+/** Everything goes to another place. Shelves belong to the old one, so they are forgotten. */ // BLK-9
+export const moveAll = (list: ItemSuggestion[], placeId: string | null): ItemSuggestion[] => list.map((i) => ({ ...i, placeId }));
+export const tickAll = (list: ItemSuggestion[]): ItemSuggestion[] => {
+  const all = list.every((i) => i.on || !i.name.trim());
+  return list.map((i) => ({
+    ...i,
+    on: !all && !!i.name.trim(),
+    duplicateChoice: i.duplicateChoice === 'skip' ? 'new' : i.duplicateChoice,
+  }));
+};
+/** Two suggestions that are the same thing: the first stays. */ // SCN-5
+export const samePlace = (list: PlaceSuggestion[], keep: string, drop: string): PlaceSuggestion[] =>
+  renumber(
+    list.filter((p) => p.id !== drop).map((p) => (p.id === keep ? { ...p, accepted: true, flag: p.flag === 'unsure' ? '' : p.flag } : p)),
+  );
+/** The unit kinds offered when a person draws or corrects a place. */
+export const PLACE_KINDS = [
+  'metal rack',
+  'shelving unit',
+  'cabinet',
+  'closet',
+  'dresser',
+  'desk',
+  'drawers',
+  'pegboard',
+  'bin',
+  'box',
+  'basket',
+  'bag',
+] as const;
+export const isContainerKind = (kind: string) => /\b(bin|box|basket|bag|crate|case|tote|jar)\b/.test(kind);

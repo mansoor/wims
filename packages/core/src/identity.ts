@@ -44,10 +44,11 @@ export async function checkServer(
   address: string,
   o: { fetch: Fetch; nonce: string; knownKey?: string; timeoutMs?: number },
 ): Promise<ServerInfo> {
+  const { fetch } = o;
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), o.timeoutMs ?? 8000);
   try {
-    const reply = await o.fetch(`${address}/api/identity?nonce=${o.nonce}`, { signal: stop.signal });
+    const reply = await fetch(`${address}/api/identity?nonce=${o.nonce}`, { signal: stop.signal });
     if (!reply.ok) throw new Error('bad reply');
     const info = (await reply.json()) as ServerInfo;
     if (!info?.publicKey || !verifyIdentity(info, o.nonce))

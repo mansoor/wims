@@ -61,6 +61,14 @@ export async function ready(browser: Browser, furnished = false) {
   if (furnished) {
     const found = await api.get<{ total: number }>(`/workspaces/${home}/items?q=cordless drill`);
     if (!found.total) {
+      // Someone else lives here too, so that pages show what they show for other people.
+      const { token } = await api.send<{ token: string }>('POST', `/workspaces/${home}/invitations`, {
+        grants: [{ workspaceId: home, role: 'member' }],
+      });
+      const guest = await browser.newContext();
+      const account = { name: 'Priya', email: 'priya@example.com', password: PASSWORD };
+      await new Api(guest.request).send('POST', '/invitations/accept', { token, account });
+      await guest.close();
       const [garage, rack] = [newId(), newId()];
       await api.send('POST', `/workspaces/${home}/places`, { id: garage, type: 'room', kind: 'garage', name: 'Garage' });
       await api.send('POST', `/workspaces/${home}/places`, {
@@ -81,11 +89,12 @@ export async function ready(browser: Browser, furnished = false) {
   }
   return { page, api, home };
 }
-/** Accessibility rules that every page must pass. */
-export async function accessible(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
-  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+/** Accessibility rules that every page must pass, and what breaks them here. */
+export async function violations(page: Page) {
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  return r.violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.html.replace(/ (class|style)="[^"]*"/g, '').slice(0, 200)}`));
 }
+export const accessible = async (page: Page) => expect(await violations(page)).toEqual([]);
 /** The newest message to an address, from the test mail server. */
 export async function mailTo(page: Page, email: string, subject: RegExp): Promise<string> {
   const base = process.env.WIMS_MAIL!;

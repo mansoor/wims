@@ -78,7 +78,15 @@ export const itemCommands = {
   'item.add': command({
     role: 'member',
     route: 'POST /workspaces/:workspaceId/items',
-    args: z.object({ id: f.id, workspaceId: f.id, placeId: f.id.nullable().default(null), name: f.name, ...f.optional(f.itemFields) }),
+    args: z.object({
+      id: f.id,
+      workspaceId: f.id,
+      placeId: f.id.nullable().default(null),
+      name: f.name,
+      ...f.optional(f.itemFields),
+      /** Everyday words that also find it. They come from AI and are not shown. */ // FND-8
+      keywords: z.string().max(400).optional(),
+    }),
     run(ctx, a) {
       ctx.need(a.workspaceId, 'member');
       if (a.placeId) ctx.placeIn(a.placeId, a.workspaceId, 'member');

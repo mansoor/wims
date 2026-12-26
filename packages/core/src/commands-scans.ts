@@ -59,6 +59,7 @@ function acceptItems(ctx: Ctx, scan: s.Scan, list: s.ItemSuggestion[], photos: M
   const ws = scan.workspaceId;
   let added = 0;
   const applied: Record<string, number> = {};
+  const containers: { id: string; name: string }[] = [];
   for (const i of list.filter((x) => x.on)) {
     if (i.flag === 'gone') continue;
     if (!i.name.trim()) throw invalid(t('Item {n} needs a name.', { n: i.n }));
@@ -99,6 +100,7 @@ function acceptItems(ctx: Ctx, scan: s.Scan, list: s.ItemSuggestion[], photos: M
         color: i.color,
         nameEdited: false,
       });
+      containers.push({ id: place.id, name: place.name });
       if (photo) copyPhoto(ctx, photo, ctx.id(`p.${i.id}`), { kind: 'place', placeId: place.id }, i.box ? padded(i.box) : WHOLE);
       ctx.log(
         { workspaceId: ws, placeId: place.id, type: 'added', data: { name: place.name, to: ctx.tree(ws).path(i.placeId) } },
@@ -149,7 +151,7 @@ function acceptItems(ctx: Ctx, scan: s.Scan, list: s.ItemSuggestion[], photos: M
     const first = photos.values().next().value;
     if (place && !has && first) copyPhoto(ctx, first, ctx.id('placephoto'), { kind: 'place', placeId: place.id }, WHOLE);
   }
-  return { added, applied };
+  return { added, applied, containers };
 }
 
 /** Saves the places found in a room, with outlines on its photos. */ // SCN-4, SCN-5, LOC-1
@@ -335,14 +337,14 @@ export const scanCommands = {
       );
       for (const x of [...suggestions.items, ...suggestions.places])
         if (!photos.has(x.photoId)) throw invalid(t('A photo is missing from this review.'));
-      let result: { added: number; roomId?: string };
+      let result: { added: number; roomId?: string; containers?: { id: string; name: string }[] };
       let applied: Record<string, number> = {};
       if (scan.purpose === 'room')
         result = acceptPlaces(ctx, scan, suggestions.places, photos, suggestions.roomType || scan.title || t('room'));
       else {
         const done = acceptItems(ctx, scan, suggestions.items, photos);
         applied = done.applied;
-        result = { added: done.added };
+        result = { added: done.added, containers: done.containers };
         for (const itemId of suggestions.goneItemIds) {
           const item = ctx.item(itemId, 'member');
           if (item.missingSince) continue;

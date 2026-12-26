@@ -105,6 +105,20 @@ describe('transfers', () => {
       .run();
     expect(code(() => maya('transfer.create', send()))).toBe('forbidden');
   });
+  it('MOV-3 MOV-10 arrives in a chosen place or in Unsorted, and the history says who, when, from and to', () => {
+    const { w, maya, leena } = family();
+    leena('place.add', { id: 'pl-porch0', workspaceId: 'ws-cabin0', type: 'room', name: 'Porch', kind: 'other' });
+    maya('item.add', { id: 'it-lamp00', workspaceId: 'ws-house0', placeId: 'pl-kitchen', name: 'Lamp' });
+    const one = (id: string, over = {}) => maya('transfer.create', send({ placeIds: [], items: [{ id }], mode: 'now', ...over }));
+    one('it-drill0', { destPlaceId: 'pl-porch0' });
+    one('it-lamp00');
+    expect(leena('item.get', { id: 'it-drill0' }).row.path).toBe('Porch');
+    expect(leena('item.get', { id: 'it-lamp00' }).row).toMatchObject({ workspace: 'Vacation home', placeId: null });
+    const moved = leena('item.history', { id: 'it-drill0' }).find((e) => /transfer|sent|arrived|moved/.test(e.type))!;
+    expect(moved).toMatchObject({ actor: 'Maya', at: w.now });
+    expect(JSON.stringify(moved.data)).toMatch(/Primary house.*|Garage.*/);
+    expect(JSON.stringify(moved.data)).toContain('Porch');
+  });
   it('MOV-7 MOV-9 sends part of a quantity, and canceling puts it back together', () => {
     const { maya } = family();
     maya('item.add', { id: 'it-towels', workspaceId: 'ws-house0', placeId: 'pl-kitchen', name: 'Towels', quantity: 10 });
@@ -181,6 +195,16 @@ describe('loans', () => {
     sam('loan.return', { id: 'loan-ladd0', condition: 'Fine', placeId: 'pl-garage' });
     expect(sam('search', { q: 'ladder' }).items[0]!.status.kind).toBe('in_place');
     expect(sam('person.loans', { id: 'person-dave' }).loans[0]!.conditionBack).toBe('Fine');
+  });
+  it('LON-3 LON-8 a person is saved once, and past loans are listed by item and by person', () => {
+    const { maya, sam } = family();
+    const dave = { id: 'person-dave', name: 'Dave', phone: '555 0101' };
+    maya('loan.lend', { id: 'loan-one00', itemId: 'it-drill0', person: dave, startOn: '2026-11-01' });
+    maya('loan.return', { id: 'loan-one00', condition: 'Fine' });
+    sam('loan.lend', { id: 'loan-two00', itemId: 'it-drill0', person: { id: 'person-dave' }, startOn: '2026-12-01' });
+    expect(maya('person.list', { workspaceId: 'ws-house0' })).toHaveLength(1);
+    expect(maya('person.loans', { id: 'person-dave' }).loans).toHaveLength(2);
+    expect(maya('item.get', { id: 'it-drill0' }).loanHistory.map((l) => l.person.name)).toEqual(['Dave']);
   });
   it('AT-8 LON-2 LON-6 a borrowed tent is found like the rest, and leaves when given back', () => {
     const { maya } = family();

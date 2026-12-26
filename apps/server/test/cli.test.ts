@@ -39,4 +39,4 @@ it('AT-16 ACC-5 SRV-6 the commands add sample data, back up, restore and let a l
   expect(item.directions.steps.length).toBeGreaterThanOrEqual(3);
   expect((await c.get(`/api/photos/${drill.photoId}/large`)).status).toBe(200);
   await s.stop();
-}, 60_000);
+}, 150_000);

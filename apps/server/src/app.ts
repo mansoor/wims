@@ -5,6 +5,7 @@ import helmet from '@fastify/helmet';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { API_LEVEL, APP_NAME, AppError, MIN_APP_API_LEVEL, VERSION, type ErrorCode } from '@wims/core';
+import { Ai } from './ai';
 import { Auth, sameSiteOnly, versionsMatch } from './auth';
 import { Backups } from './backup';
 import type { Config } from './config';
@@ -19,6 +20,7 @@ import { Photos } from './photos';
 import { adminRoutes } from './routes-admin';
 import { authRoutes } from './routes-auth';
 import { coreRoutes } from './routes-core';
+import { scanRoutes } from './routes-scans';
 import { SettingsStore } from './settings';
 import { Throttle } from './throttle';
 
@@ -53,6 +55,7 @@ export async function buildApp({ config, db, keys, restart, leaked }: Start): Pr
     auth: new Auth(db, keys),
     jobs: new Jobs(db, keys, (m) => app.log.warn(m)),
     photos: new Photos(db, config.photoDir),
+    ai: new Ai(db, settings),
     backups: new Backups(db, config),
     throttle: new Throttle(),
     leaked: leaked === undefined ? (config.checkLeakedOnline ? askLeakService : null) : leaked,
@@ -87,6 +90,11 @@ export async function buildApp({ config, db, keys, restart, leaked }: Start): Pr
     // Set by whatever handles HTTPS in front, because a home server may start on plain HTTP.
     strictTransportSecurity: false,
     crossOriginResourcePolicy: { policy: 'same-origin' },
+    // Browsers ignore this one on plain HTTP and complain about it on every page.
+    crossOriginOpenerPolicy: false,
+  });
+  app.addHook('onRequest', async (req, reply) => {
+    if (req.protocol === 'https') void reply.header('cross-origin-opener-policy', 'same-origin');
   });
 
   app.setErrorHandler((error: Error & { statusCode?: number }, req, reply) => {
@@ -141,6 +149,7 @@ export async function buildApp({ config, db, keys, restart, leaked }: Start): Pr
 
   authRoutes(app, deps);
   coreRoutes(app, deps);
+  scanRoutes(app, deps);
   adminRoutes(app, deps);
 
   if (config.webDir && existsSync(config.webDir)) {

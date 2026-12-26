@@ -12,6 +12,7 @@ import type { Deps, Req } from './deps';
 import { sendMail } from './mail';
 import { email, parse, password } from './parse';
 import { newToken } from './auth';
+import { shelfPicture } from './sample';
 import { AI_PROVIDERS, type SecretName } from './settings';
 import * as s from './schema';
 
@@ -72,12 +73,7 @@ export function adminRoutes(app: FastifyInstance, d: Deps) {
     lastBackup: d.backups.list()[0]?.at ?? null,
     emailOn: settings.emailOn,
     fakeAllowed: d.config.allowFakeAi,
-    aiUsed:
-      db
-        .select()
-        .from(s.aiUsage)
-        .where(eq(s.aiUsage.month, new Date().toISOString().slice(0, 7)))
-        .get()?.photos ?? 0,
+    aiUsed: d.ai.used(),
   });
   app.get('/api/admin/settings', (req: Req) => (admin(req), view()));
   app.patch('/api/admin/settings', (req: Req) => {
@@ -117,6 +113,10 @@ export function adminRoutes(app: FastifyInstance, d: Deps) {
     } catch (e) {
       return { ok: false, message: (e as Error).message };
     }
+  });
+  app.post('/api/admin/test-ai', async (req: Req) => {
+    admin(req);
+    return d.ai.test(await shelfPicture());
   });
   app.post('/api/admin/test-email', async (req: Req) => {
     const who = admin(req);

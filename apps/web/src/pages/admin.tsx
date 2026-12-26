@@ -1,4 +1,4 @@
-import { APP_NAME, connectCode, dayText, t, timeText, whenText, type Addresses } from '@wims/core';
+import { APP_NAME, connectCode, dayText, t, timeText, whenInText, whenText, type Addresses } from '@wims/core';
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import { cache, call, useAction, useGet } from '../api';
@@ -28,7 +28,7 @@ const SETTINGS = '/admin/settings';
 // WEB-4
 export default function Admin() {
   const q = useGet<Settings>(SETTINGS);
-  return <Load q={q}>{(s) => <AdminForm key={JSON.stringify([s.addresses, s.ai, s.smtp, s.oidc, s.secrets])} settings={s} />}</Load>;
+  return <Load q={q}>{(s) => <AdminForm settings={s} />}</Load>;
 }
 const Result = ({ r }: { r: Tested | null }) =>
   r && (
@@ -128,15 +128,23 @@ function AdminForm({ settings: s }: { settings: Settings }) {
     void cache.invalidateQueries({ queryKey: ['me'] });
     void cache.invalidateQueries({ queryKey: ['state'] });
   };
-  const patch = async (body: object) => saved(await call<Settings>('PATCH', SETTINGS, body));
+  const patch = async (body: object) => {
+    const next = await call<Settings>('PATCH', SETTINGS, body);
+    saved(next);
+    return next;
+  };
   const save = async () => {
     const secrets = Object.fromEntries(Object.entries(keys).filter(([, v]) => v));
-    await patch({
+    const next = await patch({
       addresses: { home: f.values.home, public: f.values.public },
       ai: { rooms, items, monthlyLimit: Math.max(0, Math.round(Number(f.values.limit) || 0)) },
       ...(Object.keys(secrets).length ? { secrets } : {}),
     });
     setKeys({});
+    // The server tidies what was typed.
+    f.set({ home: next.addresses.home, public: next.addresses.public, limit: String(next.ai.monthlyLimit) });
+    setRooms(next.ai.rooms);
+    setItems(next.ai.items);
   };
   return (
     <Page
@@ -400,7 +408,7 @@ function PhoneCode({ addresses, onClose }: { addresses: Addresses; onClose: () =
     </Dialog>
   );
 }
-type Patch = (body: object) => Promise<void>;
+type Patch = (body: object) => Promise<unknown>;
 function EmailSettings({ s, patch, onClose }: { s: Settings; patch: Patch; onClose: () => void }) {
   const f = useForm({ host: s.smtp.host, port: String(s.smtp.port), user: s.smtp.user, from: s.smtp.from, password: '' });
   const [secure, setSecure] = useState(s.smtp.secure);
@@ -527,7 +535,11 @@ function Accounts() {
                   </b>
                   <small>{a.email}</small>
                   <small>
-                    {a.disabled ? t('Turned off') : a.lastUsed ? t('Last used {when}', { when: whenText(a.lastUsed) }) : t('Not signed in')}
+                    {a.disabled
+                      ? t('Turned off')
+                      : a.lastUsed
+                        ? t('Last used {when}', { when: whenInText(a.lastUsed) })
+                        : t('Not signed in')}
                   </small>
                 </span>
                 <span className="line">
@@ -539,9 +551,7 @@ function Accounts() {
                       <Button
                         saves
                         busy={act.busy}
-                        aria-label={
-                          a.isAdmin ? t('Stop {name} being an admin', { name: a.name }) : t('Make {name} an admin', { name: a.name })
-                        }
+                        aria-label={a.isAdmin ? t('Not an admin: {name}', { name: a.name }) : t('Make admin: {name}', { name: a.name })}
                         onClick={() => set(a, { isAdmin: !a.isAdmin })}
                       >
                         {a.isAdmin ? t('Not an admin') : t('Make admin')}

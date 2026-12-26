@@ -1470,3 +1470,119 @@ dl.facts dt {
     margin-left: 0;
   }
 }
+
+/* Photos under review */
+.review {
+  display: grid;
+  grid-template-columns: minmax(320px, 1.3fr) minmax(300px, 1fr);
+  gap: 24px;
+  align-items: start;
+  margin-bottom: 24px;
+}
+.row.chosen {
+  background: var(--selected);
+}
+.thumb {
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--tint);
+}
+.thumb[aria-pressed='true'] {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary);
+}
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.crop {
+  width: 92px;
+  height: 92px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--tint);
+  flex: none;
+}
+.crop svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.accept {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--primary);
+  color: var(--onDark);
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+.accept.on {
+  padding: 0;
+  border-radius: 50%;
+}
+.action-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  margin: 0 calc(var(--edge) * -1);
+  padding: 14px var(--edge);
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.action-bar .btn.text {
+  text-align: left;
+  padding-left: 0;
+}
+.action-bar > .btn.primary {
+  margin-left: auto;
+  min-width: 220px;
+  min-height: 52px;
+}
+.action-bar .field {
+  grid-auto-flow: column;
+  align-items: center;
+}
+.mark.faint .line {
+  stroke-dasharray: 7 5;
+}
+.tabs a {
+  flex: 1 0 auto;
+  display: grid;
+  place-items: center;
+  padding-inline: 14px;
+  min-height: 44px;
+  border-radius: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  text-decoration: none;
+}
+.tabs a[aria-current] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 3px #0002;
+}
+@media (max-width: 799px) {
+  .review {
+    grid-template-columns: 1fr;
+  }
+  .action-bar {
+    bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+  .action-bar > .btn {
+    flex: 1 1 140px;
+  }
+}

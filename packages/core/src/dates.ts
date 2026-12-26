@@ -30,9 +30,13 @@ export const capitalized = (s: string) => (s ? s[0]!.toLocaleUpperCase(currentLo
 export const timeText = (at: number) => fmt(new Date(at), { hour: 'numeric', minute: '2-digit' });
 /** "Tuesday, 4:10 PM" */
 export const whenText = (at: number, now = Date.now()) => `${capitalized(dayText(at, now))}, ${timeText(at)}`;
+/** The same inside a sentence: "last synced today, 4:10 PM" */
+export const whenInText = (at: number, now = Date.now()) => `${dayText(at, now)}, ${timeText(at)}`;
 /** Always names the date as well: "Tuesday, Dec 22, 4:10 PM". */ // AUD-2
 export const fullWhenText = (at: number) =>
   `${fmt(new Date(at), { weekday: 'long' })}, ${fmt(new Date(at), { month: 'short', day: 'numeric' })}, ${timeText(at)}`;
+/** "December" */
+export const monthText = (at: number) => fmt(new Date(at), { month: 'long' });
 export const dateText = (iso: string, long = true, now = Date.now()) => {
   const d = dayToDate(iso);
   const sameYear = d.getFullYear() === new Date(now).getFullYear();

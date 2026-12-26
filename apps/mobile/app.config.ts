@@ -71,7 +71,7 @@ const config: ExpoConfig = {
       'expo-image-picker',
       {
         photosPermission: `${name} adds the photos you choose to your items and places.`,
-        cameraPermission: false,
+        cameraPermission: `${name} uses the camera to photograph rooms, shelves and items, and to scan labels.`,
         microphonePermission: false,
       },
     ],

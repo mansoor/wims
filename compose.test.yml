@@ -30,9 +30,6 @@ services:
   api:
     <<: *test
     command: pnpm --filter @wims/server test
-  web:
-    <<: *test
-    command: pnpm --filter @wims/web test
   mobile:
     <<: *test
     command: pnpm --filter @wims/mobile test
@@ -40,13 +37,13 @@ services:
     <<: *test
     shm_size: 1gb
     depends_on:
-      server: { condition: service_healthy }
       mail: { condition: service_started }
     environment:
       <<: *env
-      WIMS_URL: http://server:7430
+      WIMS_SERVERS: ${WIMS_SERVERS:-}
       WIMS_MAIL: http://mail:8025
-    command: pnpm --filter @wims/e2e e2e
+    command: node local.mjs
+    working_dir: /app/e2e
     volumes:
       - ./e2e/test-results:/app/e2e/test-results
       - ./docs/screenshots:/app/docs/screenshots

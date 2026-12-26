@@ -1,5 +1,6 @@
 import type { FastifyRequest } from 'fastify';
 import { Ctx } from '@wims/core';
+import type { Ai } from './ai';
 import type { Auth } from './auth';
 import type { Backups } from './backup';
 import type { Config } from './config';
@@ -19,6 +20,7 @@ export type Deps = {
   auth: Auth;
   jobs: Jobs;
   photos: Photos;
+  ai: Ai;
   backups: Backups;
   throttle: Throttle;
   leaked: LeakCheck | null;

@@ -286,7 +286,7 @@ function PlaceView({ place, tree, add }: { place: Place; tree?: Tree; add: React
             </>
           )}
           {edits && (
-            <LinkButton to={`/add?place=${place.id}`} kind="quiet">
+            <LinkButton to={`/add/shelf?place=${place.id}`} kind="quiet">
               {t('Add items here')}
             </LinkButton>
           )}

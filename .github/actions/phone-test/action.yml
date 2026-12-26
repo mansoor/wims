@@ -1,0 +1,35 @@
+name: Phone test tools
+description: Maestro, and a server with sample data on port 7430
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: 21
+    - name: Install Maestro
+      shell: bash
+      run: |
+        curl -fsSL -o "$RUNNER_TEMP/maestro.zip" https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip
+        echo "8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c
+        unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+        echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+        echo "MAESTRO_CLI_NO_ANALYTICS=1" >> "$GITHUB_ENV"
+        mkdir -p phone-results
+    - name: Start a server with sample data
+      shell: bash
+      working-directory: apps/server
+      env:
+        WIMS_DATA_DIR: ${{ runner.temp }}/data
+        WIMS_PORT: '7430'
+        WIMS_ALLOW_FAKE_AI: '1'
+        WIMS_CHECK_LEAKED_PASSWORDS: '0'
+      run: |
+        WIMS_SAMPLE_PASSWORD=$(openssl rand -hex 12)
+        echo "::add-mask::$WIMS_SAMPLE_PASSWORD"
+        echo "WIMS_SAMPLE_PASSWORD=$WIMS_SAMPLE_PASSWORD" >> "$GITHUB_ENV"
+        export WIMS_SAMPLE_PASSWORD
+        node --import tsx src/cli.ts sample
+        nohup node --import tsx src/main.ts > "$RUNNER_TEMP/server.log" 2>&1 &
+        for i in $(seq 60); do curl -fs http://localhost:7430/health && exit 0; sleep 1; done
+        cat "$RUNNER_TEMP/server.log"; exit 1

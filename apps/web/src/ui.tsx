@@ -201,7 +201,10 @@ export function useForm<T extends Record<string, string>>(start: T) {
     value: values[key],
     onChange: (e: { target: { value: string } }) => set({ [key]: e.target.value } as Partial<T>),
   });
-  return { values, set, bind };
+  /** Fills in only what still has its starting value. */
+  const fill = (more: Partial<T>, blank: T) =>
+    setValues((v) => ({ ...v, ...Object.fromEntries(Object.entries(more).filter(([k]) => v[k] === blank[k])) }));
+  return { values, set, bind, fill };
 }
 
 // --- States ---

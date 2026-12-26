@@ -10,6 +10,7 @@ import {
   fullWhenText,
   lastLookSentence,
   t,
+  whenInText,
   whenText,
   type ArgsOf,
   type ResultOf,
@@ -295,7 +296,7 @@ function History({ item }: { item: Item }) {
                 {t('Who has looked for it')}{' '}
                 {last && (
                   <span className="muted" style={{ fontWeight: 400, fontSize: '1rem' }}>
-                    {t('{name} last, {when}', { name: last.actor, when: whenText(last.at) })}
+                    {t('{name} last, {when}', { name: last.actor, when: whenInText(last.at) })}
                   </span>
                 )}
               </h2>

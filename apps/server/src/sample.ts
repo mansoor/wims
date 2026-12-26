@@ -16,10 +16,10 @@ const box = (x: number, y: number, w: number, h: number, fill: string, label = '
   round,
 });
 /** Drawn pictures, so that no real photo is ever in the repository. */
-export const draw = (shapes: Shape[], width = 1200, height = 900, wall = '#d5dfda') =>
+export const draw = (shapes: Shape[], width = 1200, height = 900, wall = '#d5dfda', floor = true) =>
   sharp(
     Buffer.from(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${wall}"/><rect y="${height * 0.86}" width="100%" height="20%" fill="#b3c0ba"/>${shapes
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${wall}"/>${floor ? `<rect y="${height * 0.86}" width="100%" height="20%" fill="#b3c0ba"/>` : ''}${shapes
         .map(
           (r) =>
             `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="${r.round}" fill="${r.fill}"/>${r.label ? `<rect x="${r.x + r.w * 0.12}" y="${r.y + r.h * 0.4}" width="${r.w * 0.76}" height="44" rx="6" fill="#fff"/><text x="${r.x + r.w / 2}" y="${r.y + r.h * 0.4 + 31}" font-family="sans-serif" font-size="26" font-weight="700" text-anchor="middle" fill="#14211c">${r.label}</text>` : ''}`,
@@ -30,6 +30,103 @@ export const draw = (shapes: Shape[], width = 1200, height = 900, wall = '#d5dfd
     .jpeg({ quality: 88 })
     .toBuffer();
 
+const line = (x: number, y: number, w: number, h: number, fill: string) => box(x, y, w, h, fill, '', 0);
+const twice = (list: Shape[]) => list.map((r) => ({ ...r, x: r.x * 2, y: r.y * 2, w: r.w * 2, h: r.h * 2, round: (r.round ?? 0) * 2 }));
+/** The shelf that the pretend AI service knows. Its outlines are in ai/fake.ts. Drawn at twice the size, 700 by 400. */
+export const shelfPicture = () => {
+  const can = (x: number, fill: string) => [box(x, 104, 30, 80, fill, '', 3), box(x + 6, 88, 18, 16, '#3a4540', '', 1)];
+  const ring = (n: number, fill: string) => box(287 + n * 14, 263 + n * 14, 110 - n * 28, 110 - n * 28, fill, '', 55 - n * 14);
+  return draw(
+    twice([
+      line(0, 0, 700, 12, '#ffffff'),
+      line(0, 184, 700, 18, '#ffffff'),
+      line(0, 202, 700, 10, '#c3cfca'),
+      line(0, 372, 700, 18, '#ffffff'),
+      line(0, 390, 700, 10, '#c3cfca'),
+      ...can(36, '#cf8b3a'),
+      ...can(72, '#3f6ea5'),
+      ...can(108, '#7f9389'),
+      box(194, 116, 44, 68, '#e8c55a'),
+      box(200, 136, 32, 26, '#ffffff', '', 1),
+      box(207, 92, 18, 24, '#b34324', '', 8),
+      box(290, 120, 100, 30, '#8a9a93', '', 14),
+      box(290, 152, 100, 30, '#8a9a93', '', 14),
+      box(320, 120, 40, 8, '#5d6b65', '', 3),
+      box(320, 152, 40, 8, '#5d6b65', '', 3),
+      box(444, 136, 84, 46, '#c9a56b', '', 14),
+      box(552, 144, 92, 38, '#b58d53', '', 14),
+      line(444, 164, 24, 18, '#6b5232'),
+      line(552, 168, 20, 14, '#6b5232'),
+      box(91, 243, 82, 40, '#3a4540', '', 16),
+      box(101, 253, 62, 30, '#e8eeec', '', 8),
+      box(32, 272, 200, 100, '#b43422'),
+      line(32, 304, 200, 8, '#8a2718'),
+      box(116, 298, 32, 22, '#e2e6e4', '', 2),
+      ring(0, '#dd6f20'),
+      ring(1, '#e8eeec'),
+      ring(2, '#dd6f20'),
+      ring(3, '#e8eeec'),
+      box(448, 290, 64, 82, '#cddde3'),
+      box(452, 272, 56, 18, '#5d6b65', '', 3),
+      line(456, 324, 26, 6, '#5d6b65'),
+      line(470, 334, 26, 6, '#5d6b65'),
+      line(484, 344, 26, 6, '#5d6b65'),
+      box(549, 325, 130, 46, '#3a4540', '', 18),
+      box(555, 331, 118, 34, '#bcd3e4', '', 13),
+      line(611, 331, 6, 34, '#3a4540'),
+    ]),
+    1400,
+    800,
+    '#e8eeec',
+    false,
+  );
+};
+/** The garage that the pretend AI service knows, 700 by 480: a rack, a water heater, a cabinet and a door. */
+export const garagePicture = () => {
+  const paint = [
+    '#3f6ea5',
+    '#b9c6bf',
+    '#cf8b3a',
+    '#cf8b3a',
+    '#7f9389',
+    '#c9b487',
+    '#c9b487',
+    '#3f6ea5',
+    '#b9c6bf',
+    '#b9c6bf',
+    '#cf8b3a',
+    '#7f9389',
+  ];
+  const boards = [184, 255, 326, 397];
+  return draw(
+    twice([
+      line(0, 390, 700, 90, '#b3c0ba'),
+      line(46, 108, 10, 294, '#3a4540'),
+      line(256, 108, 10, 294, '#3a4540'),
+      ...paint.map((c, i) => {
+        const h = [36, 43, 36][i % 3]!;
+        return box(64 + (i % 3) * 63, boards[Math.floor(i / 3)]! - 4 - h, 57, h, c, '', 2);
+      }),
+      ...boards.map((y) => line(46, y - 4, 220, 8, '#4d5d56')),
+      line(331, 60, 10, 82, '#b5713a'),
+      line(359, 60, 10, 82, '#b5713a'),
+      box(306, 138, 88, 258, '#8a9a93', '', 38),
+      box(309, 141, 82, 252, '#f3f6f5', '', 36),
+      box(328, 300, 44, 32, '#8a9a93', '', 2),
+      line(430, 166, 116, 230, '#8a9a93'),
+      line(433, 169, 54, 224, '#ffffff'),
+      line(489, 169, 54, 224, '#ffffff'),
+      box(474, 279, 9, 9, '#3a4540', '', 5),
+      box(494, 279, 9, 9, '#3a4540', '', 5),
+      line(584, 100, 100, 296, '#8a6d55'),
+      box(594, 250, 11, 11, '#f0d9b0', '', 6),
+    ]),
+    1400,
+    960,
+    '#d5dfda',
+    false,
+  );
+};
 const PAINT = ['#3f6ea5', '#b9c6bf', '#cf8b3a', '#7f9389', '#c9b487', '#a6552f'];
 const shelves = (x: number, y: number, w: number, h: number, n: number, seed: number) => {
   const out: Shape[] = [box(x, y, 12, h, '#3c4a44'), box(x + w - 12, y, 12, h, '#3c4a44')];

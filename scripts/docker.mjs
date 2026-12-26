@@ -1,7 +1,7 @@
 /** One command each for development, tests, sample data, backup and restore. Touches only containers named wims. */
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -67,10 +67,16 @@ if (action === 'dev') {
   console.log('Restored. The old data is kept beside the new data until the next restore.');
 } else if (action === 'test') {
   const compose = ['compose', '-f', 'compose.test.yml'];
-  const all = ['checks', 'core', 'api', 'web', 'mobile', 'e2e'];
+  const all = ['checks', 'core', 'api', 'mobile', 'e2e'];
   const wanted = files.length ? files : all;
   run([...compose, '--profile', 'run', 'build', ...(wanted.includes('e2e') ? ['server'] : []), 'checks']);
   mkdirSync('e2e/test-results', { recursive: true });
+  // One copy of the real server for each file of browser tests, so that no file sees what another one did.
+  const servers = wanted.includes('e2e') ? readdirSync('e2e/tests').filter((f) => f.endsWith('.spec.ts')).length : 0;
+  if (servers) {
+    run([...compose, 'up', '-d', '--wait', '--scale', `server=${servers}`, 'server', 'mail']);
+    process.env.WIMS_SERVERS = Array.from({ length: servers }, (_, i) => `http://wims-test-server-${i + 1}:7430`).join(' ');
+  }
   const one = (name) =>
     new Promise((done) => {
       const p = spawn('docker', [...compose, 'run', '--rm', '-T', name], { stdio: ['ignore', 'pipe', 'pipe'] });

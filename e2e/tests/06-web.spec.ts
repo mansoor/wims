@@ -10,12 +10,11 @@ test('WEB-7 when the server can’t be reached, the page says so, stops changes,
   await page.goto('/items');
   await page.getByRole('link', { name: /Cordless drill/ }).click();
   await page.getByRole('button', { name: 'Took it' }).waitFor();
+  await page.waitForLoadState('networkidle');
   await page.context().setOffline(true);
-  // Its own regular check may notice first, and then the button is already off.
-  await page
-    .getByRole('button', { name: 'Took it' })
-    .click({ timeout: 1500 })
-    .catch(() => undefined);
+  await page.getByRole('button', { name: 'Took it' }).click();
+  // Shown after the second try, so nothing is still on its way when the connection returns.
+  await expect(page.getByRole('alert').getByText(/Can’t reach the server\. Check your connection/)).toBeVisible();
   await expect(page.getByText('Can’t reach the server. Trying again…')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Took it' })).toBeDisabled();
   await page.context().setOffline(false);
@@ -41,6 +40,8 @@ test('WEB-8 a person can find things from the keyboard alone', async ({ browser 
   const page = await as(browser, OWNER.email);
   await page.getByLabel('Search items and places').first().focus();
   await page.keyboard.type('drill');
+  // The item is also in the list of recent ones, which the results replace.
+  await expect(page.getByRole('heading', { name: 'Found in Primary house' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Cordless drill/ })).toBeVisible();
   for (let n = 0; n < 12; n++) {
     await page.keyboard.press('Tab');

@@ -111,6 +111,7 @@ export class PhoneStore {
     const n = (t: typeof queue | typeof outbox) => (this.db.select({ n: count() }).from(t).get() as { n: number }).n;
     return n(queue) + n(outbox);
   }
+  waitingFiles = () => (this.db.select({ file: outbox.file }).from(outbox).all() as { file: string }[]).map((x) => x.file).filter(Boolean);
   fileFor(photoId: string): string | null {
     return (this.db.select().from(outbox).where(eq(outbox.ref, photoId)).get() as { file: string } | undefined)?.file || null;
   }

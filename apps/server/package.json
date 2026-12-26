@@ -12,6 +12,7 @@
     "migration": "drizzle-kit generate --name"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "@fastify/compress": "9.4.3",
     "@fastify/cookie": "11.1.6",
     "@fastify/helmet": "13.2.1",

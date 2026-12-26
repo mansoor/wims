@@ -53,4 +53,6 @@ RUN --mount=type=cache,id=wims-pnpm,target=/pnpm/store pnpm install --frozen-loc
 RUN npx playwright install --with-deps chromium webkit && rm -rf /var/lib/apt/lists/*
 RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
 COPY . .
+# The phone app as a web page, for the browser tests.
+RUN node scripts/phone-web.mjs
 CMD ["pnpm", "test"]

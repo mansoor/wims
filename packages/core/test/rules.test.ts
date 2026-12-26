@@ -245,6 +245,13 @@ describe('dates and reminders', () => {
     expect(c.planReminders([{ ...loan, remind: { on: false, daysBefore: 2 } }], [], c.defaultPrefs, now)).toEqual([]);
     expect(c.planReminders([loan], [], { ...c.defaultPrefs, loans: false }, now)).toEqual([]);
   });
+  it('MEM-5 leaves out the kinds of message a person turned off', () => {
+    const list = ['ask', 'transfer_arriving', 'transfer_arrived', 'invited', 'item_found'].map((type) => ({ type }));
+    const left = (prefs: object) => c.wantedNotices(list, { ...c.defaultPrefs, ...prefs }).map((n) => n.type);
+    expect(left({})).toHaveLength(5);
+    expect(left({ transfers: false })).toEqual(['ask', 'invited', 'item_found']);
+    expect(left({ invitations: false })).not.toContain('invited');
+  });
   it('AUD-5 writes days the way people say them', () => {
     expect(c.dayText(new Date(2026, 11, 22, 16, 10).getTime(), now)).toBe('Tuesday');
     expect(c.dayText(new Date(2026, 11, 2).getTime(), now)).toBe('Dec 2');

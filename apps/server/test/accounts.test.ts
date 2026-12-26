@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import net from 'node:net';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { household, newId, PASSWORD, startServer, type Client, type Server } from './server';
 
 const NEW = 'green-kettle-sings-4';
@@ -300,6 +301,28 @@ describe('passwords', () => {
   });
 });
 
+describe('privacy', () => {
+  it('SRV-8 contacts nobody while people set up, sign in, sync and add things', async () => {
+    const called: string[] = [];
+    const watch = (self: { host?: string } | string | URL | undefined) =>
+      void called.push(String((self as { host?: string })?.host ?? self));
+    const spies = [
+      vi.spyOn(net.Socket.prototype, 'connect').mockImplementation(function (this: net.Socket, ...a: unknown[]) {
+        watch(a[0] as string);
+        return this;
+      }),
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (to) => (watch(to as URL), new Response('{}'))),
+    ];
+    try {
+      const { maya, house: ws } = await home();
+      await maya.ok(maya.post(`/api/workspaces/${ws}/items`, { id: newId(), name: 'Lamp' }));
+      await maya.ok(maya.post('/api/sync', { ops: [], cursors: {} }));
+      expect(called).toEqual([]);
+    } finally {
+      for (const s of spies) s.mockRestore();
+    }
+  });
+});
 describe('protection', () => {
   it('refuses changes from other websites, and keeps passwords and tokens unreadable in the database', async () => {
     const h = await home();

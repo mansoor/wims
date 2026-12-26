@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vitest/config';
+import { defineConfig } from 'vite';
 
 const api = process.env.WIMS_API ?? 'http://localhost:7430';
 export default defineConfig({
@@ -12,5 +12,4 @@ export default defineConfig({
     proxy: { '/api': { target: api, changeOrigin: false }, '/health': api },
   },
   build: { target: 'es2022', sourcemap: false, assetsInlineLimit: 0, chunkSizeWarningLimit: 900 },
-  test: { include: ['test/**/*.test.{ts,tsx}'], passWithNoTests: true },
 });

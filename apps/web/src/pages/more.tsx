@@ -1,4 +1,4 @@
-import { capitalized, dayText, noticeText, t, type IconName, type Notice } from '@wims/core';
+import { capitalized, dayText, noticeText, t, wantedNotices, type IconName, type Notice } from '@wims/core';
 import { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { call, change, signOut, useAction, useRead } from '../api';
@@ -49,7 +49,7 @@ const leadsTo = (n: Notice) =>
 
 // MEM-5, AUD-10
 export function Messages() {
-  const { switchTo } = useSpace();
+  const { switchTo, me } = useSpace();
   const list = useRead('notice.list', {});
   const act = useAction();
   const navigate = useNavigate();
@@ -66,8 +66,9 @@ export function Messages() {
     <Page title={t('Messages')} className="narrow-page">
       <Outcome act={act} />
       <Load q={list}>
-        {(all) =>
-          all.length ? (
+        {(every) => {
+          const all = wantedNotices(every, me.prefs);
+          return all.length ? (
             <ul className="card rows">
               {all.map((n) => {
                 const to = leadsTo(n);
@@ -121,8 +122,8 @@ export function Messages() {
             <div className="card">
               <Empty>{t('No messages.')}</Empty>
             </div>
-          )
-        }
+          );
+        }}
       </Load>
     </Page>
   );

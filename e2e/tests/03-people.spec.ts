@@ -116,7 +116,7 @@ test('WEB-4, SRV-5, ACC-5, ACC-6, AT-9 email is set up in the browser, and a res
   await expect(page.getByText('Saved.')).toBeVisible();
   await page.getByRole('button', { name: 'Set up email' }).click();
   await page.getByLabel('Mail server').fill(new URL(process.env.WIMS_MAIL!).hostname);
-  await page.getByLabel('Port').fill('1025');
+  await page.getByLabel('Port', { exact: true }).fill('1025');
   await page.getByLabel('Send from').fill('home@example.com');
   await page.getByRole('button', { name: 'Save and send a test to me' }).click();
   await expect(page.getByRole('dialog').getByText(/sent/i).last()).toBeVisible();

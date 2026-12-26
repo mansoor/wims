@@ -1,7 +1,7 @@
 import { and, desc, eq, gt, isNull, ne } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { AppError, LIMITS, WORKSPACE_COLORS, addMember, fields as f, invalid, notFound, t, type Role } from '@wims/core';
+import { AppError, LIMITS, WORKSPACE_COLORS, addMember, defaultPrefs, fields as f, invalid, notFound, t, type Role } from '@wims/core';
 import { COOKIE, cleanEmail, newId, newToken, type SignedIn } from './auth';
 import { ctxFor, type Deps, type Req } from './deps';
 import { email, parse, password, personName } from './parse';
@@ -38,11 +38,12 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
         .from(s.account)
         .where(and(eq(s.account.userId, userId), eq(s.account.providerId, 'credential')))
         .get(),
-      prefs: info.prefs,
+      prefs: { ...defaultPrefs, lastWorkspaceId: null, aiConsent: '', ...info.prefs },
       emailOn: settings.emailOn,
       addresses: settings.get('addresses'),
       serverId: d.keys.serverId,
       historyMonths: settings.get('historyMonths'),
+      ai: d.ai.about(),
     };
   };
   /** Tells the person inside the app, and by email if it is set up. */ // ACC-7
