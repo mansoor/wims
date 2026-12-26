@@ -147,7 +147,7 @@ export class PhoneStore {
       addresses = reply.addresses;
       const again = this.take(reply, ops, refused);
       if (!again) {
-        if (!(await this.sendFiles(net))) break;
+        if (!(await this.sendFiles(net, refused))) break;
       }
     }
     return { refused, addresses };
@@ -209,9 +209,11 @@ export class PhoneStore {
     return again;
   }
   /** Sends one photo at a time. True when something reached the server, so that there may be news. */
-  private async sendFiles(net: Net): Promise<boolean> {
+  private async sendFiles(net: Net, refused: Refused[]): Promise<boolean> {
     let sent = false;
     for (;;) {
+      // Changes made during an upload go first: the server refuses a file of a photo it has not heard of.
+      if (this.db.select({ n: queue.n }).from(queue).limit(1).get()) return true;
       const all = this.db.select().from(outbox).orderBy(asc(outbox.n)).all() as (typeof outbox.$inferSelect)[];
       const next = all.find((x) => x.kind === 'photo') ?? all[0];
       if (!next) return sent;
@@ -223,8 +225,10 @@ export class PhoneStore {
       } catch (e) {
         if (e instanceof AppError && ['offline', 'unavailable', 'unauthorized', 'version', 'too_many'].includes(e.code)) throw e;
         // The server refused this one file; the rest must not wait for it for ever.
-        if (next.tries >= 2) this.db.delete(outbox).where(eq(outbox.n, next.n)).run();
-        else
+        if (next.tries >= 2) {
+          this.db.delete(outbox).where(eq(outbox.n, next.n)).run();
+          refused.push({ name: next.kind, message: e instanceof AppError ? e.message : '' });
+        } else
           this.db
             .update(outbox)
             .set({ tries: next.tries + 1 })

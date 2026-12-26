@@ -152,6 +152,34 @@ describe('offline and sync', () => {
     expect(phone.read('item.get', { id }).photos).toEqual([{ id: photo, width: 800, height: 600 }]);
     expect(phone.store.fileFor(photo)).toBeNull();
   });
+  it('NET-8 a photo taken while another one is being sent is sent too, and named with it', async () => {
+    const scan = newId('scan');
+    const [one, two] = [newId('ph'), newId('ph')];
+    phone.files.set('1.jpg', await aPicture(800, 600));
+    phone.files.set('2.jpg', await aPicture(800, 600));
+    const add = (id: string, file: string) => phone.change('photo.add', { id, workspaceId: h.house, kind: 'scan', ownerId: scan }, file);
+    phone.change('scan.create', { id: scan, workspaceId: h.house, purpose: 'shelf', placeId: null });
+    add(one, '1.jpg');
+    const upload = phone.net.upload;
+    const named: string[] = [];
+    phone.net = {
+      ...phone.net,
+      upload: async (id, file) => {
+        if (id === one) {
+          add(two, '2.jpg');
+          phone.store.identifyLater(scan);
+        }
+        await upload(id, file);
+      },
+      identify: async (id) => void named.push(id, ...phone.sent.slice(-2)),
+    };
+    const { refused } = await phone.sync();
+    phone.net.upload = upload;
+    expect(refused).toEqual([]);
+    expect(named).toEqual([scan, one, two]);
+    expect(phone.store.waiting()).toBe(0);
+    expect((await h.maya.get(`/api/photos/${two}/small`)).status).toBe(200);
+  });
   it('MEM-2 a removed member’s phone clears that workspace at the next connection', async () => {
     const bo = await h.invite('Bo', 'member');
     const boPhone = await Phone.signIn(h.server.client('10.0.0.103'), 'bo@example.test');
