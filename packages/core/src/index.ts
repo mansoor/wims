@@ -5,6 +5,7 @@ export * from './engine';
 export * from './registry';
 export * from './ddl';
 export * from './sync';
+export * from './phone';
 export * from './dates';
 export * from './words';
 export * from './naming';

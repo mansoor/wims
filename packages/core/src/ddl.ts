@@ -23,7 +23,7 @@ export const syncedTables: SQLiteTable[] = [
 ];
 
 /** Creates the phone's copy of the tables from the same schema the server uses. */
-export function createTablesSql(): string[] {
+export function createTablesSql(tables: SQLiteTable[] = syncedTables): string[] {
   const quote = (v: unknown) =>
     typeof v === 'object'
       ? `'${JSON.stringify(v)}'`
@@ -34,7 +34,7 @@ export function createTablesSql(): string[] {
         : typeof v === 'number'
           ? v
           : `'${String(v).replace(/'/g, "''")}'`;
-  return syncedTables.flatMap((table) => {
+  return tables.flatMap((table) => {
     const c = getTableConfig(table);
     const columns = c.columns.map((col) =>
       [

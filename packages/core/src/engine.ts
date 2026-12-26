@@ -181,10 +181,12 @@ export class Ctx {
     return name;
   }
   log(e: Partial<s.Event> & Pick<s.Event, 'workspaceId' | 'type'>, suffix = e.type as string) {
-    this.db
+    const add = this.db
       .insert(s.events)
-      .values({ id: this.id(`e.${suffix}`), actorId: this.userId, at: this.at, receivedAt: this.now, ...e })
-      .run();
+      .values({ id: this.id(`e.${suffix}`), actorId: this.userId, at: this.at, receivedAt: this.now, ...e });
+    // A phone runs waiting changes again on top of newer data; their entries are already there.
+    if (this.server) add.run();
+    else add.onConflictDoNothing().run();
   }
   /** In-app messages are made on the server only; phones receive them by sync. */ // MEM-5
   notify(userId: string, n: Pick<s.Notice, 'type' | 'data'> & { workspaceId?: string | null }, suffix: string) {
