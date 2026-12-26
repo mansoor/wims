@@ -1,37 +1,29 @@
 # WIMS status
 
-Updated: 2026-12-26 | Stage: 6 of 7 | Next action: get the iPhone simulator job green, tag `stage-2` to `stage-5`, finish stage 6 (final screenshots, error wording, one long path), then stage 7
+Updated: 2026-12-26 | Stage: 7 of 7 | Next action: check the trial release `v1.0.0-rc.1`, then tag `v1.0.0`, then test a clean copy
 
 ## Stages
 
-| Stage                                 | State       | Progress                                                     | Evidence                                                                |
-| ------------------------------------- | ----------- | ------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| 1 Documents and foundation            | Done        | All tasks                                                    | Tag `stage-1`, CI run 51925610755 (all jobs, with the Android test app) |
-| 2 Accounts, workspaces, places, items | In progress | Server, web app and phone screens done; waiting for green CI | Core 135, server 81, phone 20, browser 39                               |
-| 3 Finding, history, moves, loans      | In progress | Rules, sync, server, web and phone screens done; same CI run | Same runs                                                               |
-| 4 AI and photos                       | In progress | Server, web app and phone screens done; same run             |                                                                         |
-| 5 "Should" requirements               | In progress | All built and tested here; waiting for green CI              |                                                                         |
-| 6 Quality                             | In progress |                                                              |                                                                         |
-| 7 Release                             | Not started |                                                              |                                                                         |
+| Stage                                 | State       | Progress                                                                       | Evidence                                                                                              |
+| ------------------------------------- | ----------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| 1 Documents and foundation            | Done        | All tasks                                                                      | Tag `stage-1`, CI run 51925610755                                                                     |
+| 2 Accounts, workspaces, places, items | Done        | All tasks                                                                      | Tag `stage-2`, CI run 51967622265: all jobs green, with the Android emulator and the iPhone simulator |
+| 3 Finding, history, moves, loans      | Done        | All tasks                                                                      | Tag `stage-3`, same run                                                                               |
+| 4 AI and photos                       | Done        | All tasks; real AI services never called                                       | Tag `stage-4`, same run                                                                               |
+| 5 "Should" requirements               | Done        | 22 of 22                                                                       | Tag `stage-5`, same run                                                                               |
+| 6 Quality                             | Done        | Accessibility, speed, security review, updates and restores, pictures compared | Tag `stage-6`, same run; the whole suite in Docker on the build computer                              |
+| 7 Release                             | In progress | Guides, HTTPS add-on, workflows and signing key done; trial release running    |                                                                                                       |
+
+Stages 2 to 6 share one commit, because the first fully green run came after all of them: the iPhone simulator job was the last to work.
 
 ## Current stage tasks
 
-- [x] 2.1 Core engine
-- [x] 2.2 Setup, sign-in, invitations, passwords, codes
-- [x] 2.3 Workspaces and members
-- [x] 2.4 Places
-- [x] 2.5 Items, Unsorted, restore, photos
-- [x] 2.6 Search
-- [x] 2.7 Addresses and identity
-- [x] 2.8 Backup and restore
-- [x] 2.9 Web screens
-- [x] 2.10 Phone screens
-- [x] 4.1 AI services, settings and test
-- [x] 4.2 Jobs, answers checked, duplicates
-- [x] 4.3 Whole shelf, on web and phone
-- [x] 4.4 One item from a photo, on web and phone
-- [x] 4.5 Room scan on the phone (recording itself never tried on a real phone; its video is replaced by a stand-in in tests)
-- [x] 4.6 Review and upload on the web
+- [x] 7.1 README and guides
+- [x] 7.2 HTTPS add-on, tried with a test certificate authority
+- [x] 7.3 Signing key, release and TestFlight workflows
+- [ ] 7.4 Trial release
+- [ ] 7.5 v1.0.0 with the signed Android app and server images
+- [ ] 7.6 A clean copy of the public repository starts with the documented commands
 
 ## Decisions made by Claude
 
