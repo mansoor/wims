@@ -40,6 +40,10 @@ services:
     environment:
       WIMS_API: http://server:7430
       WIMS_POLL: '1'
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:7431/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      start_period: 30s
     volumes:
       - ./packages/core/src:/app/packages/core/src:ro
       - ./apps/web/src:/app/apps/web/src:ro

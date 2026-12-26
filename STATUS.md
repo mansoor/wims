@@ -1,6 +1,6 @@
 # WIMS status
 
-Updated: 2026-12-26 | Stage: 7 of 7 | Next action: check the trial release `v1.0.0-rc.1`, then tag `v1.0.0`, then test a clean copy
+Updated: 2026-12-26 | Stage: 7 of 7 | Next action: check the trial release `v1.0.0-rc.2`, then tag `v1.0.0`
 
 ## Stages
 
@@ -21,9 +21,9 @@ Stages 2 to 6 share one commit, because the first fully green run came after all
 - [x] 7.1 README and guides
 - [x] 7.2 HTTPS add-on, tried with a test certificate authority
 - [x] 7.3 Signing key, release and TestFlight workflows
-- [ ] 7.4 Trial release
+- [ ] 7.4 Trial release: `v1.0.0-rc.1` worked, `v1.0.0-rc.2` checks two fixes
 - [ ] 7.5 v1.0.0 with the signed Android app and server images
-- [ ] 7.6 A clean copy of the public repository starts with the documented commands
+- [x] 7.6 A clean copy of the public repository starts with the documented commands
 
 ## Decisions made by Claude
 
@@ -114,6 +114,8 @@ The development app runs on the build computer with sample data: <http://localho
 
 ## Log (newest first, one line per finished task)
 
+- 2026-12-26: Trial release `v1.0.0-rc.1`: the app carries the right signature, the checksums fit, and the image was pulled without signing in and started with `compose.yml`. Two flaws found and fixed: the arm64 file also held the amd64 image, and a Docker build record was among the files. A second trial checks this.
+- 2026-12-26: A clean copy of the public repository started with `pnpm install`, `pnpm dev` and `pnpm sample`. `pnpm dev` now waits until the page opens.
 - 2026-12-26: A photo taken while another one was being sent could be dropped without a word: its file went before its record, and was refused. Changes now go first, and a photo the server refuses is reported. Found by a browser test in CI.
 - 2026-12-26: Full test run in Docker on this computer: the download test failed because Chromium can't save into a folder shared with Windows (results are now copied out afterwards); the speed tests run by themselves, and a search that finds nothing takes less than half as long as before.
 - 2026-12-26: Phone fields say once more what they hold when they are left or sent: on an overloaded iPhone simulator, very fast typing reached the field but not the form.
