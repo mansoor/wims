@@ -15,6 +15,10 @@ export function t(text: string, values?: Values): string {
   return template.replace(/\{(\w+)\}/g, (all, key: string) => (key in values ? String(values[key]) : all));
 }
 
+/** "1 item", "12 items". */
+export const nItems = (n: number) => tn(n, '1 item', '{count} items');
+export const nPlaces = (n: number) => tn(n, '1 place', '{count} places');
+
 /** Picks the singular or plural text; `{count}` is filled in. */
 export function tn(count: number, one: string, many: string, values: Values = {}): string {
   return t(count === 1 ? one : many, { count, ...values });

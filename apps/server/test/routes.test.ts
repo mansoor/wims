@@ -125,6 +125,13 @@ describe('settings', () => {
     expect(h.server.deps.settings.secret('ai.openai')).toBe(key);
     expect((await sam.get('/api/me')).raw.body).not.toContain(key);
   });
+  it('SRV-5 email needs an address first, because messages contain links', async () => {
+    const smtp = { host: 'mail.test', port: 25, secure: false, user: '', from: 'home@example.test' };
+    h.server.deps.settings.set('addresses', { home: '', public: '' });
+    expect((await h.maya.patch('/api/admin/settings', { smtp })).code).toBe('invalid');
+    const r = await h.maya.ok(h.maya.patch('/api/admin/settings', { smtp, addresses: { home: 'https://home.example.test', public: '' } }));
+    expect(r.emailOn).toBe(true);
+  });
   it('drops a saved key when its address changes, so it cannot be sent somewhere else', async () => {
     const ai = (address: string) => ({ rooms: { provider: 'compatible', model: 'm', address }, items: null, monthlyLimit: 10 });
     await h.maya.ok(h.maya.patch('/api/admin/settings', { ai: ai('http://192.168.1.20/v1'), secrets: { 'ai.compatible': 'k1' } }));

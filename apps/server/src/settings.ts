@@ -65,7 +65,8 @@ export class SettingsStore {
   hasSecret = (name: SecretName) => !!this.row(`secret.${name}`);
   get emailOn() {
     const m = this.get('smtp');
-    return !!m.host && !!m.from;
+    const a = this.get('addresses');
+    return !!m.host && !!m.from && !!(a.home || a.public);
   }
   /** Links in messages use the public address if there is one. */ // NET-6
   link(path: string) {

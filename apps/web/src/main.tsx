@@ -1,26 +1,21 @@
 import '@fontsource-variable/hanken-grotesk';
 import '@fontsource-variable/jetbrains-mono';
-import { StrictMode, useEffect, useState } from 'react';
+import './styles.css';
+import { colors } from '@wims/core';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { APP_NAME, t } from '@wims/core';
+import { BrowserRouter } from 'react-router';
+import { cache } from './api';
+import { App } from './app';
 
-function Hello() {
-  const [text, setText] = useState(t('Loading…'));
-  useEffect(() => {
-    fetch('/health')
-      .then((r) => r.json() as Promise<{ version: string }>)
-      .then((h) => setText(t('Connected to server version {v}', { v: h.version })))
-      .catch(() => setText(t('Can’t reach the server.')));
-  }, []);
-  return (
-    <main>
-      <h1>{APP_NAME}</h1>
-      <p>{text}</p>
-    </main>
-  );
-}
+for (const [name, value] of Object.entries(colors)) document.documentElement.style.setProperty(`--${name}`, value);
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Hello />
+    <QueryClientProvider client={cache}>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    </QueryClientProvider>
   </StrictMode>,
 );

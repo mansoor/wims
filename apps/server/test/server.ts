@@ -30,7 +30,13 @@ export async function startServer(
     dataDir,
     mails,
     client: (ip = '10.0.0.1'): Client => new Client(app, ip),
-    emailOn: () => deps.settings.set('smtp', { host: 'mail.test', port: 25, secure: false, user: '', from: 'home@example.test' }),
+    emailOn: () => {
+      deps.settings.set('addresses', {
+        ...deps.settings.get('addresses'),
+        home: deps.settings.get('addresses').home || 'https://home.example.test',
+      });
+      deps.settings.set('smtp', { host: 'mail.test', port: 25, secure: false, user: '', from: 'home@example.test' });
+    },
     async stop(keep = false) {
       await app.close();
       db.$client.close();

@@ -11,6 +11,6 @@ export default defineConfig({
     allowedHosts: true,
     proxy: { '/api': { target: api, changeOrigin: false }, '/health': api },
   },
-  build: { target: 'es2022', sourcemap: false },
+  build: { target: 'es2022', sourcemap: false, assetsInlineLimit: 0, chunkSizeWarningLimit: 900 },
   test: { include: ['test/**/*.test.{ts,tsx}'], passWithNoTests: true },
 });

@@ -85,6 +85,9 @@ export function adminRoutes(app: FastifyInstance, d: Deps) {
     const { secrets, ...a } = parse(settingsBody, req.body);
     if ([a.ai?.rooms, a.ai?.items].some((x) => x?.provider === 'fake') && !d.config.allowFakeAi)
       throw new AppError('invalid', t('That provider is only for testing.'));
+    const at = a.addresses ?? settings.get('addresses');
+    if (a.smtp?.host && !at.home && !at.public)
+      throw new AppError('invalid', t('Save this server’s address first. Messages contain links to it.'));
     // Sending saved keys to a new address could give them away, so changing one asks for the key again.
     const old = settings.get('ai');
     if (a.ai && secrets?.['ai.compatible'] === undefined) {
