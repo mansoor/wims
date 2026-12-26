@@ -126,6 +126,7 @@ test('WEB-4, SRV-5, ACC-5, ACC-6, AT-9 email is set up in the browser, and a res
   const kid = await ctx.newPage();
   await kid.goto('/');
   await kid.getByRole('link', { name: 'Forgot password?' }).click();
+  await kid.getByRole('heading', { name: 'Forgot password' }).waitFor();
   await kid.getByLabel('Email').fill(KID.email);
   await kid.getByRole('button', { name: 'Send me a link' }).click();
   await expect(kid.getByText(/a link is on its way/)).toBeVisible();

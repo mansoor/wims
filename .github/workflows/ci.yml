@@ -135,7 +135,7 @@ jobs:
   # The same short test in the iPhone simulator. The app is not signed for real phones.
   iphone:
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -153,7 +153,7 @@ jobs:
         working-directory: apps/mobile/ios
       - uses: ./.github/actions/phone-test
       - name: Start the simulator
-        timeout-minutes: 15
+        timeout-minutes: 35
         run: |
           DEVICE=$(xcrun simctl list devices available -j | node -e "
             const all = Object.values(JSON.parse(require('fs').readFileSync(0)).devices).flat();
@@ -162,7 +162,7 @@ jobs:
           xcrun simctl bootstatus "$DEVICE" -b
           echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
           # A new simulator is busy for minutes. Testing before that measures only the runner.
-          for i in $(seq 40); do
+          for i in $(seq 120); do
             LOAD=$(sysctl -n vm.loadavg | awk '{ print int($2) }')
             echo "Load $LOAD"
             [ "$LOAD" -lt 6 ] && break
