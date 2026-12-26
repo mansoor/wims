@@ -32,7 +32,7 @@ export default function Admin() {
 }
 const Result = ({ r }: { r: Tested | null }) =>
   r && (
-    <p role="status" className={r.ok ? 'status good line' : 'status alert line'} style={{ fontSize: '1rem' }}>
+    <p role="status" className={r.ok ? 'status tone-good line' : 'status tone-alert line'} style={{ fontSize: '1rem' }}>
       <Icon name={r.ok ? 'check' : 'alert'} />
       <span className="grow">{r.message}</span>
     </p>

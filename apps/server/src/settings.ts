@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import type { Addresses } from '@wims/core';
+import { isLocalAddress, type AddressMark, type Addresses } from '@wims/core';
 import type { Config } from './config';
 import type { ServerDb } from './db';
 import type { Keys } from './keys';
@@ -10,6 +10,7 @@ export type AiProviderName = (typeof AI_PROVIDERS)[number];
 export type AiChoice = { provider: AiProviderName; model: string; address: string };
 export type Settings = {
   addresses: Addresses;
+  pastAddresses: { address: string; until: number }[];
   signupOpen: boolean;
   smtp: { host: string; port: number; secure: boolean; user: string; from: string };
   /** `items` is null when item photos use the same model as rooms. */ // AI-8
@@ -30,6 +31,7 @@ export class SettingsStore {
   ) {
     this.defaults = {
       addresses: { home: config.homeAddress, public: config.publicAddress },
+      pastAddresses: [],
       signupOpen: false,
       smtp: { host: '', port: 587, secure: false, user: '', from: '' },
       ai: { rooms: { provider: 'none', model: '', address: '' }, items: null, monthlyLimit: 500 },
@@ -47,6 +49,14 @@ export class SettingsStore {
     return row ? (JSON.parse(row.value) as Settings[K]) : this.defaults[key];
   }
   set<K extends keyof Settings>(key: K, value: Settings[K]) {
+    if (key === 'addresses') {
+      // Phones that only know the old address may use it for a while longer, to learn the new one. (NET-3)
+      const old = this.get('addresses');
+      const until = Date.now() + 90 * 86_400_000;
+      const past = this.get('pastAddresses').filter((x) => x.until > Date.now());
+      for (const address of [old.home, old.public]) if (address) past.push({ address, until });
+      this.write('pastAddresses', JSON.stringify(past.slice(-20)), false);
+    }
     this.write(key, JSON.stringify(value), false);
   }
   secret(name: SecretName): string {
@@ -67,6 +77,13 @@ export class SettingsStore {
     const m = this.get('smtp');
     const a = this.get('addresses');
     return !!m.host && !!m.from && !!(a.home || a.public);
+  }
+  /** Whether phones may trust this server at an address. */ // NET-4
+  markAddress(address: string): AddressMark {
+    const a = this.get('addresses');
+    const own = [a.home, a.public, ...this.get('pastAddresses').flatMap((x) => (x.until > Date.now() ? [x.address] : []))].filter(Boolean);
+    if (own.includes(address) || isLocalAddress(address)) return 'own';
+    return own.length ? 'other' : 'unset';
   }
   /** Links in messages use the public address if there is one. */ // NET-6
   link(path: string) {

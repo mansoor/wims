@@ -178,7 +178,7 @@ export const LocalNetwork = ({ failed }: { failed?: boolean }) =>
 
 /** An invitation link holds the server's address and the invitation. */ // MEM-1
 export function readInvite(text: string): { address: string; token: string } | null {
-  const m = /^(https?:\/\/[^/\s]+)\/join#([\w-]+)$/i.exec(text.trim());
+  const m = /^(https?:\/\/[^/\s]+)\/join#([\w.-]+)$/i.exec(text.trim());
   return m ? { address: cleanAddress(m[1]!), token: m[2]! } : null;
 }
 function PasteLink({ go }: Go) {

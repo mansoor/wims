@@ -45,8 +45,8 @@ export class Keys {
   }
   private derive = (purpose: string) => createHmac('sha256', Buffer.from(this.file.secret, 'hex')).update(purpose).digest();
 
-  proveIdentity = (nonce: string) =>
-    sign(null, Buffer.from(identityMessage(this.serverId, nonce)), createPrivateKey(this.file.privateKey)).toString('hex');
+  proveIdentity = (nonce: string, mark: string, address: string) =>
+    sign(null, Buffer.from(identityMessage(this.serverId, nonce, mark, address)), createPrivateKey(this.file.privateKey)).toString('hex');
 
   /** For links and codes. A keyed hash means a stolen database can't be used to guess short codes. */
   hashToken = (token: string) => createHmac('sha256', this.derive('tokens')).update(token).digest('hex');

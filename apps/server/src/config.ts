@@ -16,8 +16,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     /** Addresses to start with; Server settings can change them later. */
     homeAddress: env.WIMS_HOME_ADDRESS ?? '',
     publicAddress: env.WIMS_PUBLIC_ADDRESS ?? '',
-    /** Networks whose X-Forwarded-For header is believed, such as a proxy beside this container. */
-    trustProxy: env.WIMS_TRUST_PROXY ?? 'loopback,uniquelocal',
+    /** Networks whose X-Forwarded-For header is believed. Anyone else could write a made-up address in it. */
+    trustProxy: env.WIMS_TRUST_PROXY || 'loopback',
     allowFakeAi: flag(env.WIMS_ALLOW_FAKE_AI),
     /** Asks Have I Been Pwned about new passwords. Only the first five characters of a hash are sent. */
     checkLeakedOnline: env.WIMS_CHECK_LEAKED_PASSWORDS !== '0',

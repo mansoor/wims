@@ -1,4 +1,5 @@
 # The short test for real phone systems: open, connect to a server, sign in, find an item, see the way.
+# Enter closes the keyboard, and sends the form where it is the last field. "hideKeyboard" taps somewhere on an iPhone, which can press a button of ours.
 appId: app.homeitems.mobile
 ---
 - launchApp:
@@ -10,25 +11,23 @@ appId: app.homeitems.mobile
     timeout: 60000
 - tapOn: { id: Server address }
 - inputText: http://localhost:7430
-- hideKeyboard
-- tapOn: Connect
+- pressKey: Enter
 - extendedWaitUntil:
     visible: { id: Email }
     timeout: 30000
 - tapOn: { id: Email }
 - inputText: maya@example.com
-- hideKeyboard
+- pressKey: Enter
 - tapOn: { id: Password }
 - inputText: ${PASSWORD}
-- hideKeyboard
-- tapOn: { id: sign-in }
+- pressKey: Enter
 - extendedWaitUntil:
     visible: What are you looking for.*
     timeout: 60000
 - takeScreenshot: phone-find
 - tapOn: { id: Search items and places }
 - inputText: drlil
-- hideKeyboard
+- pressKey: Enter
 - tapOn: Cordless drill.*
 - extendedWaitUntil:
     visible: In the garage, go to Metal rack 1.*

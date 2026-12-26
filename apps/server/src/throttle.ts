@@ -20,7 +20,8 @@ export class Throttle {
   check(kind: string, account: string, address: string) {
     const wait = Math.max(
       this.waitFor(`${kind}|${account}|${address}`, 5, 900_000),
-      this.waitFor(`${kind}|account|${account}`, 10, 30_000),
+      // Without a name there is nobody to protect, and one stranger would slow down everyone.
+      account ? this.waitFor(`${kind}|account|${account}`, 10, 30_000) : 0,
       this.waitFor(`${kind}|address|${address}`, 30, 900_000),
     );
     if (wait > 0) {
@@ -34,6 +35,11 @@ export class Throttle {
       );
     }
   }
+  /** Counts a try before its slow check, so that many at the same moment can't all slip through. `clear` takes it back. */
+  begin(kind: string, account: string, address: string) {
+    this.check(kind, account, address);
+    this.fail(kind, account, address);
+  }
   fail(kind: string, account: string, address: string) {
     for (const key of [`${kind}|${account}|${address}`, `${kind}|account|${account}`, `${kind}|address|${address}`]) {
       const e = this.entries.get(key) ?? { fails: 0, last: 0 };
@@ -44,5 +50,7 @@ export class Throttle {
   clear(kind: string, account: string, address: string) {
     this.entries.delete(`${kind}|${account}|${address}`);
     this.entries.delete(`${kind}|account|${account}`);
+    const e = this.entries.get(`${kind}|address|${address}`);
+    if (e && e.fails > 0) e.fails--;
   }
 }

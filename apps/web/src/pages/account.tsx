@@ -1,9 +1,9 @@
-import { t, whenInText, type AppError } from '@wims/core';
+import { familyProblem, t, whenInText, type AppError } from '@wims/core';
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { cache, call, signOut, useAction, useGet, type Me } from '../api';
 import { Page } from '../page';
-import { Button, Check, Dialog, Field, Form, Load, Outcome, toast, useForm } from '../ui';
+import { Button, Check, Dialog, ErrorNote, Field, Form, Load, Outcome, toast, useForm } from '../ui';
 import { fieldError, NewPassword, RestOfError, samePasswords } from './auth';
 
 type Session = { id: string; device: string; address: string; since: number; lastUsed: number; current: boolean };
@@ -41,9 +41,10 @@ export function Account({ me: given }: { me?: Me }) {
   return <Load q={q}>{(me) => <AccountView me={me} />}</Load>;
 }
 function AccountView({ me }: { me: Me }) {
-  const [open, setOpen] = useState<'password' | 'email' | 'delete' | null>(null);
+  const [open, setOpen] = useState<'password' | 'email' | 'family' | 'delete' | null>(null);
   const f = useForm({ name: me.name });
   const act = useAction();
+  const came = useSearchParams()[0].get('family');
   const sessions = useGet<Session[]>('/me/sessions');
   const saveMe = (m: Me) => {
     cache.setQueryData(['me'], m);
@@ -101,6 +102,22 @@ function AccountView({ me }: { me: Me }) {
               {me.hasPassword ? t('Change password') : t('Set a password')}
             </Button>
           </div>
+          {me.family && (
+            <div className="line apart">
+              <div>
+                <h3>{me.family.label}</h3>
+                <p className="muted">
+                  {me.family.connected ? t('Connected. You can sign in with it.') : t('Not connected to this account yet.')}
+                </p>
+              </div>
+              {!me.family.connected && (
+                <Button saves onClick={() => setOpen('family')}>
+                  {t('Connect')}
+                </Button>
+              )}
+            </div>
+          )}
+          {came && came !== 'connected' && <ErrorNote error={{ message: familyProblem(came) }} />}
           <Outcome act={act} />
         </section>
         <section>
@@ -174,8 +191,41 @@ function AccountView({ me }: { me: Me }) {
       </div>
       {open === 'password' && <ChangePassword me={me} onClose={() => setOpen(null)} />}
       {open === 'email' && <ChangeEmail onDone={saveMe} onClose={() => setOpen(null)} />}
+      {open === 'family' && <ConnectFamily me={me} onClose={() => setOpen(null)} />}
       {open === 'delete' && <DeleteAccount onClose={() => setOpen(null)} />}
     </Page>
+  );
+}
+/** Leaves for the family's sign-in page, and comes back here. */ // ACC-11
+function ConnectFamily({ me, onClose }: { me: Me; onClose: () => void }) {
+  const f = useForm({ current: '' });
+  const act = useAction();
+  return (
+    <Dialog title={t('Connect {name}', { name: me.family?.label ?? '' })} onClose={onClose}>
+      <p className="muted">{t('You sign in there once. After that, either way opens this account.')}</p>
+      <Form
+        onSubmit={() =>
+          void act.run(async () => {
+            const { url } = await call<{ url: string }>('POST', '/me/family', { current: f.values.current });
+            window.location.assign(url);
+          })
+        }
+      >
+        {me.hasPassword && (
+          <Field
+            label={t('Current password')}
+            type="password"
+            autoComplete="current-password"
+            error={fieldError(act, 'current')}
+            {...f.bind('current')}
+          />
+        )}
+        <RestOfError act={act} />
+        <Button type="submit" kind="primary" saves busy={act.busy}>
+          {t('Continue')}
+        </Button>
+      </Form>
+    </Dialog>
   );
 }
 // ACC-3, ACC-4

@@ -35,6 +35,7 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
       emailVerified: user.emailVerified,
       isAdmin: info.isAdmin,
       hasPassword: auth.hasPassword(userId),
+      family: familyOf(userId),
       prefs: { ...defaultPrefs, lastWorkspaceId: null, aiConsent: '', ...info.prefs },
       emailOn: settings.emailOn,
       addresses: settings.get('addresses'),
@@ -42,6 +43,17 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
       historyMonths: settings.get('historyMonths'),
       ai: d.ai.about(),
     };
+  };
+  /** The family sign-in, and whether this account is connected to it. */ // ACC-11
+  const familyOf = (userId: string) => {
+    const { issuer, label } = settings.get('oidc');
+    if (!issuer) return null;
+    const row = db
+      .select()
+      .from(s.account)
+      .where(and(eq(s.account.userId, userId), eq(s.account.providerId, `family:${issuer}`.slice(0, 320))))
+      .get();
+    return { label: label || t('Family sign-in'), connected: !!row };
   };
   /** Tells the person inside the app, and by email if it is set up. */ // ACC-7
   const tellPerson = (userId: string, type: 'password_changed' | 'email_changed', to: string, line: string) => {
@@ -100,13 +112,10 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
   // --- Signing in and out --- // WEB-1
   app.post('/api/auth/sign-in', async (req: Req, reply) => {
     const a = parse(z.object({ email, password }), req.body);
-    throttle.check('sign-in', a.email, req.ip);
+    throttle.begin('sign-in', a.email, req.ip);
     const user = auth.byEmail(a.email);
     const ok = await auth.passwordMatches(user?.id, a.password);
-    if (!ok || !user) {
-      throttle.fail('sign-in', a.email, req.ip);
-      throw new AppError('unauthorized', t('That email and password don’t match.'));
-    }
+    if (!ok || !user) throw new AppError('unauthorized', t('That email and password don’t match.'));
     if (auth.info(user.id)?.disabled) throw new AppError('forbidden', t('This account is turned off. Ask the server admin.'));
     throttle.clear('sign-in', a.email, req.ip);
     return signedIn(req, reply, user.id);
@@ -133,7 +142,7 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
   // --- Passwords ---
   const sendReset = (userId: string) => {
     const user = auth.user(userId)!;
-    const token = auth.makeToken('reset', userId, LIMITS.resetMinutes);
+    const token = auth.makeToken('reset', userId, LIMITS.resetMinutes, user.email);
     mail(
       user.email,
       t('Reset your password'),
@@ -147,13 +156,22 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
       { text: t('Choose a new password'), url: settings.link(`/reset#${token}`) },
     );
   };
+  const resetsThisHour = (userId: string) =>
+    db
+      .select()
+      .from(s.oneTimeTokens)
+      .where(
+        and(eq(s.oneTimeTokens.userId, userId), eq(s.oneTimeTokens.kind, 'reset'), gt(s.oneTimeTokens.createdAt, Date.now() - 3_600_000)),
+      )
+      .all().length;
   /** The same answer whether or not the account exists. */ // ACC-5
   app.post('/api/auth/forgot', (req: Req) => {
     const a = parse(z.object({ email }), req.body);
     throttle.check('forgot', a.email, req.ip);
     throttle.fail('forgot', a.email, req.ip);
     const user = auth.byEmail(a.email);
-    if (user && settings.emailOn) sendReset(user.id);
+    // A few an hour is plenty, and a stranger can't fill someone's mailbox.
+    if (user && settings.emailOn && resetsThisHour(user.id) < 5) sendReset(user.id);
     return { ok: true, emailOn: settings.emailOn };
   });
   /** With a link from an email, or an email address plus the admin's one-time code. */ // ACC-6
@@ -176,7 +194,10 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
     if (!auth.useToken(row.id)) throw invalid(t('This link was already used or has expired. Ask for a new one.'));
     await auth.setPassword(owner.id, a.password);
     auth.endSessions(owner.id);
-    if (row.kind === 'reset') db.update(s.user).set({ emailVerified: true }).where(eq(s.user.id, owner.id)).run();
+    auth.dropTokens(owner.id);
+    // The link proves only the address it was sent to.
+    if (row.kind === 'reset' && row.data === owner.email)
+      db.update(s.user).set({ emailVerified: true }).where(eq(s.user.id, owner.id)).run();
     throttle.clear('sign-in', owner.email, req.ip);
     tellPerson(owner.id, 'password_changed', owner.email, t('Your password was changed'));
     return { ok: true };
@@ -190,6 +211,7 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
     const user = auth.user(who.userId)!;
     await checkPassword(a.password, [user.name, user.email.split('@')[0]!], d.leaked);
     await auth.setPassword(who.userId, a.password);
+    auth.dropTokens(who.userId);
     auth.endSessions(who.userId, who.sessionId); // ACC-3
     tellPerson(who.userId, 'password_changed', user.email, t('Your password was changed'));
     return { ok: true };
@@ -201,9 +223,8 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
   };
   const confirmPassword = async (who: SignedIn, value: string, ip: string) => {
     if (!auth.hasPassword(who.userId)) throw invalid(t('You have no password here yet. Set one first, then try again.'));
-    throttle.check('confirm', who.userId, ip);
+    throttle.begin('confirm', who.userId, ip);
     if (await auth.passwordMatches(who.userId, value)) return throttle.clear('confirm', who.userId, ip);
-    throttle.fail('confirm', who.userId, ip);
     throw new AppError('invalid', t('That isn’t your current password.'), { field: 'current' });
   };
   /** For someone signed in who forgot the current password. */ // ACC-4
@@ -254,6 +275,7 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
     if (a.email === who.email) return me(who.userId);
     const taken = () => new AppError('conflict', t('Another account already uses that email.'), { field: 'email' });
     if (auth.byEmail(a.email)) throw taken();
+    auth.dropTokens(who.userId);
     db.update(s.user).set({ email: a.email, emailVerified: false, updatedAt: new Date() }).where(eq(s.user.id, who.userId)).run();
     tellPerson(who.userId, 'email_changed', who.email, t('Your email address was changed to {email}', { email: a.email }));
     sendVerification(who.userId);
@@ -373,8 +395,15 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
   });
 
   // --- Invitations --- // MEM-1
-  const usable = (i: typeof s.invitations.$inferSelect | undefined) =>
-    i && !i.usedAt && !i.revokedAt && i.expiresAt > Date.now() ? i : null;
+  /** An invitation is worth no more than the person behind it: it opens only what they still own. */ // MEM-2
+  const usable = (i: typeof s.invitations.$inferSelect | undefined) => {
+    if (!i || i.usedAt || i.revokedAt || i.expiresAt <= Date.now()) return null;
+    const inviter = ctxFor(db, i.createdBy);
+    const grants = i.grants.filter((g) => inviter.roleIn(g.workspaceId) === 'owner');
+    return grants.length && !auth.info(i.createdBy)?.disabled ? { ...i, grants } : null;
+  };
+  /** Goes only into the email, so whoever brings it back has read that mailbox. The person who invited never sees it. */
+  const mailProof = (token: string) => d.keys.hashToken(`mailed:${token}`).slice(0, 32);
   const names = (grants: s.Grant[]) =>
     grants.flatMap((g) => {
       const w = db
@@ -389,7 +418,7 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
       db
         .select()
         .from(s.invitations)
-        .where(eq(s.invitations.tokenHash, d.keys.hashToken(token)))
+        .where(eq(s.invitations.tokenHash, d.keys.hashToken(token.split('.')[0]!)))
         .get(),
     );
   const gone = () => new AppError('not_found', t('This invitation was already used, taken back or has expired. Ask for a new one.'));
@@ -429,7 +458,8 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
     const inviter = auth.user(who.userId)!.name;
     const list = names(a.grants);
     const existing = a.email ? auth.byEmail(a.email) : undefined;
-    if (existing)
+    // Anyone can type any address into their account, so only a confirmed one counts.
+    if (existing?.emailVerified)
       ctx.notify(
         existing.id,
         { type: 'invited', data: { fromName: inviter, workspace: list.map((g) => g.name).join(', '), invitationId: id } },
@@ -443,7 +473,7 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
           t('{name} invited you to {places}.', { name: inviter, places: list.map((g) => `${g.name} (${roleWord(g.role)})`).join(', ') }),
           t('The link works once, for {n} days.', { n: LIMITS.inviteDays }),
         ],
-        { text: t('Join'), url },
+        { text: t('Join'), url: `${url}.${mailProof(token)}` },
       );
     // The link is shown once, to be shared by hand. Only a hash of it is kept.
     return { id, link: url, token, emailed };
@@ -456,9 +486,10 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
       .from(s.invitations)
       .where(and(isNull(s.invitations.usedAt), isNull(s.invitations.revokedAt), gt(s.invitations.expiresAt, Date.now())))
       .all()
-      .flatMap((i) => {
-        const g = i.grants.find((x) => x.workspaceId === req.params.workspaceId);
-        return g ? [{ id: i.id, email: i.email, role: g.role, expiresAt: i.expiresAt }] : [];
+      .flatMap((row) => {
+        const i = usable(row);
+        const g = i?.grants.find((x) => x.workspaceId === req.params.workspaceId);
+        return i && g ? [{ id: i.id, email: i.email, role: g.role, expiresAt: i.expiresAt }] : [];
       });
   });
   app.delete('/api/invitations/:id', (req: Req) => {
@@ -523,7 +554,7 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
       // From the message inside the app, which only the invited account can see.
       const user = auth.requireUser(req);
       const i = usable(db.select().from(s.invitations).where(eq(s.invitations.id, a.id)).get());
-      if (!i || cleanEmail(i.email) !== user.email) throw gone();
+      if (!i || cleanEmail(i.email) !== user.email || !auth.user(user.userId)!.emailVerified) throw gone();
       return { workspaceId: db.transaction(() => join(i, user.userId)) };
     }
     const i = byToken(a.token ?? '');
@@ -534,9 +565,11 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
     }
     const address = i.email || a.account.email;
     await checkPassword(a.account.password, [a.account.name, address.split('@')[0]!], d.leaked);
+    const [token, proof] = (a.token ?? '').split('.');
+    const proven = i.emailed && !!i.email && proof === mailProof(token!);
     let workspaceId: string | null = null;
     // Joining is part of making the account, so one link can never make two accounts.
-    const id = await auth.createAccount({ ...a.account, email: address, emailVerified: i.emailed && !!i.email }, (userId) => {
+    const id = await auth.createAccount({ ...a.account, email: address, emailVerified: proven }, (userId) => {
       workspaceId = join(i, userId);
       return { isAdmin: false };
     });
@@ -546,6 +579,7 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
 
   familyRoutes(app, d, {
     signedIn,
+    confirm: async (who, current, ip) => (auth.hasPassword(who.userId) ? confirmPassword(who, current, ip) : needFreshSession(who)),
     join,
     invited: (address) =>
       db

@@ -333,7 +333,7 @@ export function useNarrow() {
 
 // --- Pieces of lists ---
 export const Code = ({ children }: { children: string }) => (children ? <span className="code">{children}</span> : null);
-export const StatusText = ({ status }: { status: Status }) => <span className={`status ${status.tone}`}>{status.text}</span>;
+export const StatusText = ({ status }: { status: Status }) => <span className={`status tone-${status.tone}`}>{status.text}</span>;
 export const Dot = ({ color }: { color: string }) => <span className="dot" style={{ background: color }} aria-hidden="true" />;
 /** A photo's address. One that hasn't arrived is asked for again, because phones may send it later. */
 function usePhoto(id: string, size: 'small' | 'large' | 'full') {

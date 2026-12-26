@@ -259,6 +259,7 @@ export const placeCommands = {
       const place = ctx.place(id, 'member');
       const ws = place.workspaceId;
       const branch = ctx.tree(ws).subtree(id);
+      if (branch.some((p) => !ctx.canSee(ws, p.id))) throw invalid(t('Something in it can’t be moved by you.')); // LOC-8
       if (branch.some((p) => p.transferId)) throw invalid(t('Something in it is on its way to another property.'));
       const fixed = branch.filter((p) => p.id === id || p.type !== 'container');
       const bins = branch.filter(
@@ -459,6 +460,19 @@ export const placeCommands = {
 };
 
 /** A photo is as private as the thing it shows. */
+/** A review names places and things, so it is only for people who may see all of them. */ // LOC-8
+export function seesScan(ctx: Ctx, scan: s.Scan): boolean {
+  if (scan.createdBy === ctx.userId) return ctx.canSee(scan.workspaceId, scan.placeId);
+  const { items, places } = scan.suggestions;
+  const things = items.map((i) => i.duplicateOf?.id).filter((x) => !!x) as string[];
+  const kept = things.map((id) =>
+    ctx.db.select({ p: s.items.placeId, w: s.items.workspaceId }).from(s.items).where(eq(s.items.id, id)).get(),
+  );
+  return (
+    [scan.placeId, ...items.map((i) => i.placeId), ...places.map((p) => p.matchId)].every((id) => ctx.canSee(scan.workspaceId, id)) &&
+    kept.every((i) => !i || ctx.canSee(i.w, i.p))
+  );
+}
 export function visiblePhoto(ctx: Ctx, id: string, role: 'viewer' | 'member'): s.Photo {
   const photo = ctx.db
     .select()
@@ -476,5 +490,7 @@ export function visiblePhoto(ctx: Ctx, id: string, role: 'viewer' | 'member'): s
     (itemId ? ctx.db.select().from(s.items).where(eq(s.items.id, itemId)).get()?.placeId : null) ??
     (photo.scanId ? ctx.db.select().from(s.scans).where(eq(s.scans.id, photo.scanId)).get()?.placeId : null);
   if (!ctx.canSee(photo.workspaceId, placeId ?? null)) throw notFound();
+  const scan = photo.scanId && ctx.db.select().from(s.scans).where(eq(s.scans.id, photo.scanId)).get();
+  if (scan && !seesScan(ctx, scan)) throw notFound();
   return photo;
 }

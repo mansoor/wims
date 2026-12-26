@@ -40,6 +40,9 @@ const STATUS: Record<ErrorCode, number> = {
   version: 426,
 };
 
+/** The only parts of the API for people who are not signed in. */
+const OPEN = /^\/api\/(identity$|state$|setup$|auth\/|invitations\/(look|accept)$)/;
+
 export async function buildApp({ config, db, keys, restart, leaked }: Start): Promise<{ app: FastifyInstance; deps: Deps }> {
   const app = Fastify({
     logger: config.logLevel === 'silent' ? false : { level: config.logLevel, redact: ['req.headers.authorization', 'req.headers.cookie'] },
@@ -71,7 +74,8 @@ export async function buildApp({ config, db, keys, restart, leaked }: Start): Pr
     }
   });
   await app.register(cookie);
-  await app.register(compress, { global: true });
+  // Requests are never unpacked: a tiny one could unfold into more than the memory holds.
+  await app.register(compress, { global: true, globalDecompression: false });
   await app.register(helmet, {
     contentSecurityPolicy: {
       directives: {
@@ -116,7 +120,18 @@ export async function buildApp({ config, db, keys, restart, leaked }: Start): Pr
     });
   });
 
+  // What strangers may send is small, and everything else asks who it is before reading a single byte.
+  app.addHook('onRoute', (route) => {
+    if (OPEN.test(route.url)) route.bodyLimit = 64 * 1024;
+  });
+  let warned = false;
   app.addHook('onRequest', (req, _reply, done) => {
+    if (!warned && req.headers['x-forwarded-for'] && req.ip === req.socket.remoteAddress) {
+      warned = true;
+      req.log.warn('A proxy seems to be in front of this server. Name it in WIMS_TRUST_PROXY, as the setup guide shows.');
+    }
+    const route = req.routeOptions.url ?? '';
+    if (route.startsWith('/api/') && !OPEN.test(route)) deps.auth.requireUser(req);
     if (req.url.startsWith('/api/')) {
       sameSiteOnly(req);
       if (!req.url.startsWith('/api/identity')) versionsMatch(req);
@@ -132,9 +147,11 @@ export async function buildApp({ config, db, keys, restart, leaked }: Start): Pr
     db.$client.prepare('SELECT 1').get();
     return { ok: true, name: APP_NAME, version: VERSION, api: API_LEVEL, minApi: MIN_APP_API_LEVEL };
   });
-  app.get<{ Querystring: { nonce?: string } }>('/api/identity', (req, reply) => {
+  app.get<{ Querystring: { nonce?: string; address?: string } }>('/api/identity', (req, reply) => {
     const nonce = req.query.nonce ?? '';
     if (!/^[\w-]{16,128}$/.test(nonce)) throw new AppError('invalid', 'A nonce is needed.');
+    const address = (req.query.address ?? '').slice(0, 300);
+    const mark = settings.markAddress(address);
     reply.header('cache-control', 'no-store');
     return {
       serverId: keys.serverId,
@@ -144,7 +161,8 @@ export async function buildApp({ config, db, keys, restart, leaked }: Start): Pr
       minApi: MIN_APP_API_LEVEL,
       publicKey: keys.publicKey,
       setupDone: deps.auth.setupDone,
-      signature: keys.proveIdentity(nonce),
+      address: mark,
+      signature: keys.proveIdentity(nonce, mark, address),
     };
   });
 

@@ -21,9 +21,7 @@ const IRREGULAR: Record<string, string> = {
 const STOP = new Set('a an the of for to with and or in on at my our some thing things something stuff item that is are'.split(' '));
 
 export const plain = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
+  (/^[ -~]*$/.test(s) ? s : s.normalize('NFD').replace(/\p{M}/gu, ''))
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
@@ -90,6 +88,10 @@ export const familyProblem = (code: string) =>
     ? t('No account here uses that sign-in. Ask for an invitation first.')
     : code === 'unverified'
       ? t('Your family sign-in server hasn’t confirmed your email address yet, so it can’t be used here.')
-      : code === 'disabled'
-        ? t('This account is turned off. Ask the server admin.')
-        : t('The family sign-in didn’t work. Please try again.');
+      : code === 'not-connected'
+        ? t('Sign in with your password first, then connect the family sign-in under Your account.')
+        : code === 'taken'
+          ? t('That family sign-in already belongs to another account here.')
+          : code === 'disabled'
+            ? t('This account is turned off. Ask the server admin.')
+            : t('The family sign-in didn’t work. Please try again.');

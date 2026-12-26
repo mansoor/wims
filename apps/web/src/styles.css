@@ -633,10 +633,10 @@ a.row:hover {
   font-weight: 700;
   font-size: 0.875rem;
 }
-.status.good {
+.status.tone-good {
   color: var(--primary);
 }
-.status.alert {
+.status.tone-alert {
   color: var(--alert);
 }
 .section-head {

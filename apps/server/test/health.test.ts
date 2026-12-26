@@ -11,7 +11,7 @@ import { Keys } from '../src/keys';
 const dataDir = mkdtempSync(join(tmpdir(), 'home-'));
 const config = loadConfig({ WIMS_DATA_DIR: dataDir, WIMS_LOG_LEVEL: 'silent' });
 const db = openDb(config.dbFile);
-const { app } = await buildApp({ config, db, keys: new Keys(dataDir) });
+const { app, deps } = await buildApp({ config, db, keys: new Keys(dataDir) });
 afterAll(async () => {
   await app.close();
   db.$client.close();
@@ -27,6 +27,20 @@ it('NET-4 proves who it is, and a different server is refused', async () => {
     const r = await app.inject(url.replace('https://a.example', ''));
     return { ok: r.statusCode === 200, json: async () => r.json() as unknown };
   };
+  // Someone at another address passes the question on to the real server.
+  const relay = (url: string) => fetch(url.replace('https://bad.example', 'https://a.example'));
+  await expect(checkServer('https://bad.example', { fetch: relay, nonce: 'n'.repeat(32) })).resolves.toMatchObject({ address: 'unset' });
+  deps.settings.set('addresses', { home: 'https://old.example', public: '' });
+  deps.settings.set('addresses', { home: 'https://a.example', public: '' });
+  await expect(checkServer('https://bad.example', { fetch: relay, nonce: 'n'.repeat(32) })).rejects.toThrow('server’s own addresses');
+  const lying = async (url: string) => ({
+    ok: true,
+    json: async () => ({ ...((await (await relay(url)).json()) as object), address: 'own' }),
+  });
+  await expect(checkServer('https://bad.example', { fetch: lying, nonce: 'n'.repeat(32) })).rejects.toThrow('isn’t a server');
+  // NET-3: phones that know only the old address can still come and learn the new one.
+  const old = (url: string) => fetch(url.replace('https://old.example', 'https://a.example'));
+  await expect(checkServer('https://old.example', { fetch: old, nonce: 'n'.repeat(32) })).resolves.toMatchObject({ address: 'own' });
   const info = await checkServer('https://a.example', { fetch, nonce: 'n'.repeat(32) });
   await expect(checkServer('https://a.example', { fetch, nonce: 'm'.repeat(32), knownKey: info.publicKey })).resolves.toMatchObject({
     serverId: info.serverId,

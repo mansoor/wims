@@ -131,6 +131,7 @@ export type Me = {
   emailVerified: boolean;
   isAdmin: boolean;
   hasPassword: boolean;
+  family: { label: string; connected: boolean } | null;
   prefs: { loans: boolean; transfers: boolean; invitations: boolean; lastWorkspaceId: string | null; aiConsent: string };
   emailOn: boolean;
   addresses: Addresses;

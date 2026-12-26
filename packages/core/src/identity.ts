@@ -2,6 +2,8 @@ import { ed25519 } from '@noble/curves/ed25519.js';
 import { AppError } from './engine';
 import { t } from './i18n';
 
+/** `own`: one of its addresses. `other`: it has addresses, but not this one. `unset`: it has none yet. */
+export type AddressMark = 'own' | 'other' | 'unset';
 export type ServerInfo = {
   serverId: string;
   name: string;
@@ -10,6 +12,8 @@ export type ServerInfo = {
   minApi: number;
   publicKey: string;
   setupDone: boolean;
+  /** What the server says about the address it was asked at. It is part of what is signed. */
+  address: AddressMark;
   signature: string;
 };
 export type Addresses = { home: string; public: string };
@@ -30,10 +34,12 @@ export function cleanAddress(input: string): string {
 export const isLocalAddress = (a: string) => LOCAL.test(/^https?:\/\/(\[[^\]]+\]|[^:/]+)/.exec(a)?.[1] ?? '');
 
 const bytes = (hex: string) => Uint8Array.from(hex.match(/../g) ?? [], (h) => parseInt(h, 16));
-export const identityMessage = (serverId: string, nonce: string) => new TextEncoder().encode(`server-identity:${serverId}:${nonce}`);
-export function verifyIdentity(info: ServerInfo, nonce: string): boolean {
+/** Naming the address stops someone at another address from passing the question on and using the real server's answer. */ // NET-4
+export const identityMessage = (serverId: string, nonce: string, mark: string, address: string) =>
+  new TextEncoder().encode(`server-identity:${serverId}:${nonce}:${mark}:${address}`);
+export function verifyIdentity(info: ServerInfo, nonce: string, address: string): boolean {
   try {
-    return ed25519.verify(bytes(info.signature), identityMessage(info.serverId, nonce), bytes(info.publicKey));
+    return ed25519.verify(bytes(info.signature), identityMessage(info.serverId, nonce, info.address, address), bytes(info.publicKey));
   } catch {
     return false;
   }
@@ -42,19 +48,27 @@ export function verifyIdentity(info: ServerInfo, nonce: string): boolean {
 /** Asks a server to prove who it is, before anything private is sent to it. */ // NET-4
 export async function checkServer(
   address: string,
-  o: { fetch: Fetch; nonce: string; knownKey?: string; timeoutMs?: number },
+  o: {
+    fetch: Fetch;
+    nonce: string;
+    knownKey?: string;
+    timeoutMs?: number;
+    /** For testing an address before it is saved. */ anyAddress?: boolean;
+  },
 ): Promise<ServerInfo> {
   const { fetch } = o;
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), o.timeoutMs ?? 8000);
   try {
-    const reply = await fetch(`${address}/api/identity?nonce=${o.nonce}`, { signal: stop.signal });
+    const reply = await fetch(`${address}/api/identity?nonce=${o.nonce}&address=${encodeURIComponent(address)}`, { signal: stop.signal });
     if (!reply.ok) throw new Error('bad reply');
     const info = (await reply.json()) as ServerInfo;
-    if (!info?.publicKey || !verifyIdentity(info, o.nonce))
+    if (!info?.publicKey || !verifyIdentity(info, o.nonce, address))
       throw new AppError('unavailable', t('Something answered at that address, but it isn’t a server for this app.'));
     if (o.knownKey && info.publicKey !== o.knownKey)
       throw new AppError('unavailable', t('That address leads to a different server, so nothing was sent to it.'));
+    if (info.address === 'other' && !o.anyAddress)
+      throw new AppError('unavailable', t('That isn’t one of the server’s own addresses. The admin can add it in Server settings.'));
     return info;
   } catch (e) {
     if (e instanceof AppError) throw e;

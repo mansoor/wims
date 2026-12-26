@@ -79,13 +79,6 @@ const steps = [
     await back();
   },
   async () => {
-    await tab('Add');
-    await shot('add');
-    await page.getByRole('button', { name: /^One item/ }).click();
-    await shot('05-add-one-item');
-    await back();
-  },
-  async () => {
     await tab('Loans');
     await shot('07-loans-lent');
     await page.getByRole('tab', { name: /^Borrowed/ }).click();

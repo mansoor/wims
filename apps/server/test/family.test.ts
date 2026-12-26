@@ -108,7 +108,31 @@ async function visit(who: Person, o: { app?: string; host?: string; keepCookie?:
 }
 
 describe('ACC-11 the family’s own sign-in server', () => {
+  it('never opens an account whose own address was not confirmed, until its owner connects it', async () => {
+    const claims = { sub: 'sam-1', email: 'sam@example.test', email_verified: true };
+    const before = await visit(claims);
+    expect([before.end, before.c.cookie]).toEqual(['/?signin-error=not-connected', '']);
+    const c = server.client('127.0.0.1');
+    await c.ok(c.signIn('sam@example.test'));
+    expect((await c.post('/api/me/family', { current: 'not my password' })).code).toBe('invalid');
+    const connect = async (who: Client, sub: string, back = who) => {
+      issuer.who = { sub };
+      const out = await who.send('POST', '/api/me/family', { current: PASSWORD }, FROM);
+      const mark = out.raw.cookies.find((x) => x.name === 'home_family')!.value;
+      const r = await back.send('GET', issuer.approve(out.body.url), undefined, { ...FROM, cookie: `${back.cookie}; home_family=${mark}` });
+      return r.raw.headers.location;
+    };
+    // Someone else's browser can't finish it.
+    expect(await connect(c, 'eve-1', maya)).toBe('/account?family=failed');
+    expect((await c.get('/api/me')).body.family).toEqual({ label: 'Our family', connected: false });
+    expect(await connect(c, 'sam-1')).toBe('/account?family=connected');
+    expect((await c.get('/api/me')).body.family.connected).toBe(true);
+    expect(await connect(maya, 'sam-1')).toBe('/account?family=taken');
+    expect((await visit(claims)).end).toBe('/');
+  });
   it('signs in the person with that confirmed address, and remembers them when the address changes', async () => {
+    server.db.$client.prepare('UPDATE user SET email_verified = 1 WHERE email = ?').run('sam@example.test');
+    server.db.$client.prepare(`DELETE FROM account WHERE provider_id LIKE 'family:%'`).run();
     const r = await visit({ sub: 'sam-1', email: 'Sam@example.test', email_verified: true });
     expect(r.end).toBe('/');
     expect(r.to.searchParams.get('redirect_uri')).toBe('https://home.example.test/api/auth/family/done');

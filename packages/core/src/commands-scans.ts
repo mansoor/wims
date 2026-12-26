@@ -4,7 +4,7 @@ import { type Ctx, command, invalid, notFound } from './engine';
 import * as f from './fields';
 import { bands, boxPoints, cleanBox, compose, padded, within } from './geometry';
 import { t, tn } from './i18n';
-import { insertPlace } from './commands-places';
+import { insertPlace, seesScan } from './commands-places';
 import * as s from './schema';
 import { emptySuggestions, shelfFor, suggestionsSchema } from './suggestions';
 
@@ -13,7 +13,7 @@ export function theScan(ctx: Ctx, id: string, role: 'viewer' | 'member' = 'membe
   const scan = ctx.db.select().from(s.scans).where(eq(s.scans.id, id)).get();
   if (!scan) throw (ctx.ownRecordsOnly(), notFound());
   ctx.need(scan.workspaceId, role);
-  if (!ctx.canSee(scan.workspaceId, scan.placeId)) throw notFound();
+  if (!seesScan(ctx, scan)) throw notFound();
   return scan;
 }
 const photosOf = (ctx: Ctx, scanId: string) =>

@@ -71,6 +71,22 @@ export class Auth {
     });
     return id;
   }
+  /** Checking a password takes a lot of memory and time on purpose, so only a few run at once. */
+  private checking = 0;
+  private waiting: (() => void)[] = [];
+  private async inTurn<T>(run: () => Promise<T>): Promise<T> {
+    if (this.waiting.length >= 40)
+      throw new AppError('too_many', t('The server is busy. Please try again in a moment.'), { retryAfter: 5 });
+    if (this.checking >= 3) await new Promise<void>((go) => this.waiting.push(go));
+    else this.checking++;
+    try {
+      return await run();
+    } finally {
+      const next = this.waiting.shift();
+      if (next) next();
+      else this.checking--;
+    }
+  }
   /** Takes as long for an unknown email as for a wrong password. */ // ACC-5
   async passwordMatches(userId: string | undefined, password: string): Promise<boolean> {
     const row =
@@ -81,7 +97,8 @@ export class Auth {
         .where(and(eq(s.account.userId, userId), eq(s.account.providerId, 'credential')))
         .get();
     const { password: p } = await this.lib.$context;
-    const ok = await p.verify({ hash: (row && row.password) || (await this.dummyHash), password });
+    const hash = (row && row.password) || (await this.dummyHash);
+    const ok = await this.inTurn(() => p.verify({ hash, password }));
     return ok && !!row;
   }
   hasPassword = (userId: string) =>
@@ -173,10 +190,12 @@ export class Auth {
     const token = kind === 'code' ? Array.from(randomBytes(10), (b) => alphabet[b % 31]).join('') : newToken();
     const now = Date.now();
     this.db.transaction((tx) => {
-      tx.update(s.oneTimeTokens)
-        .set({ usedAt: now })
-        .where(and(eq(s.oneTimeTokens.userId, userId), eq(s.oneTimeTokens.kind, kind), isNull(s.oneTimeTokens.usedAt)))
-        .run();
+      // Asking for a second reset link must not break the first, or a stranger could keep breaking them.
+      if (kind !== 'reset')
+        tx.update(s.oneTimeTokens)
+          .set({ usedAt: now })
+          .where(and(eq(s.oneTimeTokens.userId, userId), eq(s.oneTimeTokens.kind, kind), isNull(s.oneTimeTokens.usedAt)))
+          .run();
       tx.insert(s.oneTimeTokens)
         .values({
           id: newId(),
@@ -190,6 +209,14 @@ export class Auth {
         .run();
     });
     return kind === 'code' ? `${token.slice(0, 5)}-${token.slice(5)}` : token;
+  }
+  /** After a new password or email address, links that were sent before stop working. */
+  dropTokens(userId: string) {
+    this.db
+      .update(s.oneTimeTokens)
+      .set({ usedAt: Date.now() })
+      .where(and(eq(s.oneTimeTokens.userId, userId), isNull(s.oneTimeTokens.usedAt)))
+      .run();
   }
   findToken(kinds: string[], token: string, userId?: string) {
     const clean = kinds.includes('code') ? token.toUpperCase().replace(/[^A-Z0-9]/g, '') : token;

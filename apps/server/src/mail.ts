@@ -5,6 +5,10 @@ import type { SettingsStore } from './settings';
 export type Mail = { to: string; subject: string; lines: string[]; button?: { text: string; url: string } };
 const escape = (x: string) => x.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/** In the same house or on the same machine. */
+export const nearby = (host: string) =>
+  !host.includes('.') || /^(127|10|192\.168|172\.(1[6-9]|2\d|3[01]))(\.\d+)+$|\.(local|lan|home\.arpa|internal)$/.test(host);
+
 /** Any standard mail account. */ // SRV-5
 export async function sendMail(settings: SettingsStore, mail: Mail) {
   const m = settings.get('smtp');
@@ -13,6 +17,8 @@ export async function sendMail(settings: SettingsStore, mail: Mail) {
     host: m.host,
     port: m.port,
     secure: m.secure,
+    // A mail server elsewhere must encrypt, or the password and the links could be read on the way.
+    requireTLS: !m.secure && !nearby(m.host),
     auth: m.user ? { user: m.user, pass: settings.secret('smtp') } : undefined,
     connectionTimeout: 10_000,
     greetingTimeout: 10_000,

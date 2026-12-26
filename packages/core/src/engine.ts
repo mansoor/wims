@@ -70,6 +70,7 @@ export class Ctx {
   readonly server: boolean;
   checked = false;
   private trees = new Map<string, Tree>();
+  private everTrees = new Map<string, Tree>();
   private roles = new Map<string, Role | null>();
   private names = new Map<string, string>();
 
@@ -78,7 +79,8 @@ export class Ctx {
     this.userId = o.userId;
     this.now = o.now ?? Date.now();
     // A phone clock set in the future must not win every later edit.
-    this.at = Math.min(o.at ?? this.now, this.now + 60_000);
+    // One set far in the past must not slip in below what people still look at. (AUD-8)
+    this.at = Math.max(Math.min(o.at ?? this.now, this.now + 60_000), this.now - 180 * 86_400_000);
     this.opId = o.opId;
     this.server = o.server;
   }
@@ -141,8 +143,18 @@ export class Ctx {
   }
   placesChanged(workspaceId: string) {
     this.trees.delete(workspaceId);
+    this.everTrees.delete(workspaceId);
   }
-  canSee = (workspaceId: string, placeId: string | null) => !placeId || this.tree(workspaceId).canSee(placeId, this.userId);
+  /** Deleted places and places that moved to another workspace stay as private as they were. */ // LOC-8
+  canSee = (workspaceId: string, placeId: string | null, userId = this.userId): boolean => {
+    if (!placeId) return true;
+    if (this.tree(workspaceId).get(placeId)) return this.tree(workspaceId).canSee(placeId, userId);
+    const home = this.db.select({ id: s.places.workspaceId }).from(s.places).where(eq(s.places.id, placeId)).get()?.id;
+    if (!home) return true; // Gone for good. The nightly clean-up took the private entries with it.
+    let all = this.everTrees.get(home);
+    if (!all) this.everTrees.set(home, (all = new Tree(this.db.select().from(s.places).where(eq(s.places.workspaceId, home)).all())));
+    return all.canSee(placeId, userId);
+  };
 
   item(id: string, role: Role, withDeleted = false): s.Item {
     const item = this.db.select().from(s.items).where(eq(s.items.id, id)).get();

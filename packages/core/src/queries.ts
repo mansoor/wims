@@ -10,6 +10,7 @@ import * as f from './fields';
 import { t } from './i18n';
 import { itemStatus, type Status } from './status';
 import { searchIds } from './search';
+import { seesScan } from './commands-places';
 import * as s from './schema';
 import { findDuplicate } from './suggestions';
 import { PATH_MARK } from './tree';
@@ -168,7 +169,8 @@ function countsIn(ctx: Ctx, workspaceId: string): Map<string, number> {
     .groupBy(s.items.placeId)
     .all();
   const total = new Map<string, number>();
-  for (const { placeId, n } of own) for (const p of tree.chain(placeId)) total.set(p.id, (total.get(p.id) ?? 0) + n);
+  for (const { placeId, n } of own)
+    if (tree.canSee(placeId, ctx.userId)) for (const p of tree.chain(placeId)) total.set(p.id, (total.get(p.id) ?? 0) + n);
   return total;
 }
 const visibleItems = (ctx: Ctx, items: s.Item[]) => items.filter((i) => ctx.canSee(i.workspaceId, i.placeId));
@@ -199,6 +201,7 @@ const history = (ctx: Ctx, list: s.Event[]): HistoryEntry[] =>
           e.workspaceId,
           e.itemId ? (ctx.db.select({ p: s.items.placeId }).from(s.items).where(eq(s.items.id, e.itemId)).get()?.p ?? null) : e.placeId,
         ) &&
+        ctx.canSee(e.workspaceId, e.placeId) &&
         ctx.canSee(e.workspaceId, e.toPlaceId) &&
         ctx.canSee(e.workspaceId, e.fromPlaceId),
     )
@@ -219,7 +222,8 @@ const loanRow = (ctx: Ctx, r: { loan: s.Loan; item: s.Item; person: s.Person }) 
   ...r.loan,
   itemName: r.item.name,
   itemCategory: r.item.category,
-  person: r.person,
+  // Viewers see who has it, not how to reach them.
+  person: ctx.roleIn(r.loan.workspaceId) === 'viewer' ? { ...r.person, phone: '', email: '' } : r.person,
   workspace: workspaceName(ctx, r.loan.workspaceId),
   path: ctx.tree(r.item.workspaceId).path(r.item.placeId) || t('Unsorted'),
   out: r.loan.quantity - r.loan.returnedQuantity,
@@ -649,7 +653,13 @@ export const queries = {
           ? { ...who(last), did: (after ?? last).type, stillMember: ctx.membersOf(item.workspaceId).some((m) => m.userId === last.actorId) }
           : null,
         lastFound: found ? who(found) : null,
-        lastMoved: moved ? { ...who(moved), type: moved.type, from: moved.data.from ?? '' } : null,
+        lastMoved: moved
+          ? {
+              ...who(moved),
+              type: moved.type,
+              from: ctx.canSee(item.workspaceId, moved.fromPlaceId) ? (moved.data.from ?? '') : t('A private place'),
+            }
+          : null,
         oldPlaces: oldPlaces.slice(0, 5),
         openLoan:
           loanSource(ctx)
@@ -931,7 +941,7 @@ export const queries = {
       const tree = ctx.tree(scan.workspaceId);
       const gone = scan.suggestions.goneItemIds
         .map((x) => ctx.db.select().from(s.items).where(eq(s.items.id, x)).get())
-        .filter((i) => !!i && !i.deletedAt) as s.Item[];
+        .filter((i) => !!i && !i.deletedAt && i.workspaceId === scan.workspaceId && ctx.canSee(i.workspaceId, i.placeId)) as s.Item[];
       return {
         ...scan,
         workspace: workspaceName(ctx, scan.workspaceId),
@@ -967,7 +977,7 @@ export const queries = {
         .orderBy(desc(s.scans.updatedAt))
         .limit(50)
         .all()
-        .filter((x) => ctx.canSee(workspaceId, x.placeId))
+        .filter((x) => seesScan(ctx, x))
         .map((x) => ({
           id: x.id,
           purpose: x.purpose,
@@ -1012,13 +1022,15 @@ export const queries = {
         .filter((c) => ctx.roleIn(c.workspaceId))
         .map((c) => {
           const tree = ctx.tree(c.workspaceId);
-          const name =
-            c.kind === 'item' ? ctx.db.select().from(s.items).where(eq(s.items.id, c.targetId)).get()?.name : tree.get(c.targetId)?.name;
+          const item = c.kind === 'item' ? ctx.db.select().from(s.items).where(eq(s.items.id, c.targetId)).get() : undefined;
+          const seen = item ? ctx.canSee(item.workspaceId, item.placeId) : ctx.canSee(c.workspaceId, c.targetId);
+          const name = seen ? (item ?? tree.get(c.targetId))?.name : '';
+          const path = (id: string | null) => (ctx.canSee(c.workspaceId, id) ? tree.path(id) || t('Unsorted') : t('A private place')); // LOC-8
           return {
             ...c,
             name: name ?? '',
-            mine: tree.path(c.minePlaceId) || t('Unsorted'),
-            theirs: tree.path(c.theirsPlaceId) || t('Unsorted'),
+            mine: path(c.minePlaceId),
+            theirs: path(c.theirsPlaceId),
             other: ctx.userName(c.theirsBy),
           };
         });
@@ -1039,10 +1051,13 @@ export const queries = {
         .all()
         .map((l) => {
           const entries = ctx.db
-            .select()
+            .select({ e: s.packingEntries, item: s.items })
             .from(s.packingEntries)
-            .where(and(eq(s.packingEntries.listId, l.id), live(s.packingEntries)))
-            .all();
+            .innerJoin(s.items, eq(s.items.id, s.packingEntries.itemId))
+            .where(and(eq(s.packingEntries.listId, l.id), live(s.packingEntries), live(s.items)))
+            .all()
+            .filter((r) => ctx.canSee(r.item.workspaceId, r.item.placeId))
+            .map((r) => r.e);
           return {
             id: l.id,
             name: l.name,

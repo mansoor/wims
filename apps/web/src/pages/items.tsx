@@ -1,4 +1,4 @@
-import { CATEGORIES, LIMITS, capitalized, dayText, t, type ArgsOf, type ItemRow, nItems } from '@wims/core';
+import { CATEGORIES, LIMITS, dayText, t, type ArgsOf, type ItemRow, nItems } from '@wims/core';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { canEdit, change, useAction, useRead } from '../api';
@@ -165,9 +165,7 @@ function ItemTable() {
                         <td>
                           <StatusText status={i.status} />
                         </td>
-                        {edits && (
-                          <td className="muted">{i.lastLooked ? `${i.lastLooked.name}, ${capitalized(dayText(i.lastLooked.at))}` : ''}</td>
-                        )}
+                        {edits && <td className="muted">{i.lastLooked ? `${i.lastLooked.name}, ${dayText(i.lastLooked.at)}` : ''}</td>}
                       </tr>
                     ))}
                   </tbody>

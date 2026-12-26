@@ -12,9 +12,18 @@ function trigrams(word: string): string[] {
   for (let i = 0; i + 3 <= word.length; i++) out.push(`"${word.slice(i, i + 3)}"`);
   return out;
 }
-function wordScore(term: string, text: string[], weight: number): number {
+/** The same words come up in thousands of names, so each pair is compared once per search. */
+type Known = Map<string, Map<string, number>>;
+function wordScore(known: Known, term: string, text: string[], weight: number): number {
+  let before = known.get(term);
+  if (!before) known.set(term, (before = new Map()));
   let best = 0;
   for (const w of text) {
+    const old = before.get(w);
+    if (old !== undefined) {
+      if (old > best) best = old;
+      continue;
+    }
     let v = 0;
     if (w === term) v = 1;
     else if (term.length >= 2 && w.startsWith(term)) v = 0.85;
@@ -24,6 +33,7 @@ function wordScore(term: string, text: string[], weight: number): number {
       const d = allowed ? editDistance(term, w.length > term.length + 1 ? w.slice(0, term.length) : w, allowed) : 9;
       if (d <= allowed) v = 0.7 - d * 0.15;
     }
+    before.set(w, v);
     if (v > best) best = v;
   }
   return best * weight;
@@ -64,27 +74,29 @@ export function searchIds(db: Db, workspaceIds: string[], text: string, pathOf: 
       pull(sql`(SELECT rowid, name, body FROM search_fts WHERE name LIKE ${w + '%'} OR name LIKE ${'% ' + w + '%'} LIMIT 1000) f`);
     return rows;
   };
+  const known: Known = new Map();
+  const paths = new Map<string | null, string[]>();
+  const pathWords = (placeId: string | null) => {
+    let list = paths.get(placeId);
+    if (!list) paths.set(placeId, (list = pathOf(placeId).flatMap((n) => plain(n).split(' ').map(singular))));
+    return list;
+  };
   const seen = new Map<string, Hit>();
   const score = (rows: Row[], words: string[], every: boolean, factor: number) => {
     for (const r of rows) {
       if (seen.has(r.id)) continue;
       const nameWords = plain(r.name).split(' ').map(singular);
-      const bodyWords = plain(r.body).split(' ').map(singular);
-      let pathWords: string[] | null = null;
+      const bodyWords = r.body === '' ? [] : plain(r.body).split(' ').map(singular);
+      const own = words.map((w) => Math.max(wordScore(known, w, nameWords, 1), wordScore(known, w, bodyWords, 0.55)));
+      if (!own.some((v) => v > 0)) continue;
       let total = 0;
-      let own = 0;
       let missed = 0;
-      for (const w of words) {
-        let v = Math.max(wordScore(w, nameWords, 1), wordScore(w, bodyWords, 0.55));
-        if (v > 0) own++;
-        else if (every) {
-          pathWords ??= pathOf(r.place_id).flatMap((n) => plain(n).split(' ').map(singular));
-          v = wordScore(w, pathWords, 0.4);
-        }
+      words.forEach((w, i) => {
+        const v = own[i]! || (every ? wordScore(known, w, pathWords(r.place_id), 0.4) : 0);
         if (v > 0) total += v;
         else missed++;
-      }
-      if (!own || (every && missed > 0)) continue;
+      });
+      if (every && missed > 0) continue;
       const exact = plain(r.name) === plain(text) ? 1 : 0;
       seen.set(r.id, { kind: r.kind, id: r.id, score: factor * (total / (every ? words.length : 1)) + exact - nameWords.length * 0.004 });
     }

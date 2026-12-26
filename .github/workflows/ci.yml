@@ -121,6 +121,8 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
+            # The emulator's own home screen sometimes stalls, and its message would cover our app.
+            adb shell settings put global hide_error_dialogs 1
             adb install home-items-test.apk
             adb reverse tcp:7430 tcp:7430
             maestro test --env PASSWORD="$WIMS_SAMPLE_PASSWORD" --test-output-dir phone-results e2e/maestro/find.yaml || (adb logcat -d -s ReactNativeJS:V AndroidRuntime:E > phone-results/log.txt; exit 1)

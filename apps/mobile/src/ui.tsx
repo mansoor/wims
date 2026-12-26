@@ -308,7 +308,7 @@ export function Sheet({ title, children, onClose }: { title: string; children: R
 export type Kind = 'primary' | 'outline' | 'quiet' | 'danger' | 'highlight' | 'text';
 const look: Record<Kind, { box: ViewStyle; text: string }> = {
   primary: { box: { backgroundColor: colors.primary }, text: '#fff' },
-  outline: { box: { backgroundColor: colors.surface, borderColor: colors.lineInput, borderWidth: 1.5 }, text: colors.ink },
+  outline: { box: { backgroundColor: colors.surface, borderColor: colors.primary, borderWidth: 1.5 }, text: colors.primary },
   quiet: { box: { backgroundColor: colors.tint }, text: colors.ink },
   danger: { box: { backgroundColor: colors.surface, borderColor: colors.alert, borderWidth: 1.5 }, text: colors.alert },
   highlight: { box: { backgroundColor: colors.highlight }, text: colors.ink },

@@ -1,5 +1,5 @@
-import { and, eq, inArray, isNotNull, isNull, lt, notInArray, sql } from 'drizzle-orm';
-import { LIMITS } from '@wims/core';
+import { and, eq, inArray, isNotNull, isNull, lt, notInArray, or, sql } from 'drizzle-orm';
+import { LIMITS, Tree } from '@wims/core';
 import { newId } from './auth';
 import type { ServerDb } from './db';
 import type { Deps } from './deps';
@@ -25,6 +25,25 @@ export function purge(db: ServerDb, historyMonths: number, now = Date.now()) {
       tx.delete(s.tombstones).where(eq(s.tombstones.workspaceId, id)).run();
       tx.delete(s.conflicts).where(eq(s.conflicts.workspaceId, id)).run();
       tx.delete(s.workspaces).where(eq(s.workspaces.id, id)).run();
+    }
+    // What happened in a private place must not come to light when the place itself is gone. (LOC-8)
+    for (const { id } of tx.selectDistinct({ id: s.places.workspaceId }).from(s.places).where(eq(s.places.private, true)).all()) {
+      const all = tx.select().from(s.places).where(eq(s.places.workspaceId, id)).all();
+      const tree = new Tree(all);
+      const secret = (place: string | null) => tree.chain(place).some((p) => p.private);
+      const goingPlaces = all.filter((p) => p.deletedAt && p.deletedAt < old && secret(p.id)).map((p) => p.id);
+      const goingItems = tx
+        .select()
+        .from(s.items)
+        .where(and(eq(s.items.workspaceId, id), lt(s.items.deletedAt, old)))
+        .all()
+        .filter((i) => secret(i.placeId))
+        .map((i) => i.id);
+      for (const x of goingItems) tx.delete(s.events).where(eq(s.events.itemId, x)).run();
+      for (const x of goingPlaces)
+        tx.delete(s.events)
+          .where(or(eq(s.events.placeId, x), eq(s.events.fromPlaceId, x), eq(s.events.toPlaceId, x)))
+          .run();
     }
     // An item someone lent or borrowed keeps its record, because the loan history names it.
     tx.delete(s.items)
@@ -53,7 +72,7 @@ export function purge(db: ServerDb, historyMonths: number, now = Date.now()) {
     if (historyMonths > 0) {
       const from = new Date(now);
       from.setMonth(from.getMonth() - historyMonths);
-      tx.delete(s.events).where(lt(s.events.at, +from)).run();
+      tx.delete(s.events).where(lt(s.events.receivedAt, +from)).run();
     }
     tx.delete(s.notices)
       .where(and(isNotNull(s.notices.readAt), lt(s.notices.createdAt, now - 180 * DAY)))

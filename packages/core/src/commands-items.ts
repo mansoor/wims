@@ -40,10 +40,12 @@ export function placeItem(ctx: Ctx, item: s.Item, placeId: string | null) {
     },
     `moved.${item.id}`,
   );
-  if (item.missingSince) tellReporters(ctx, item, tree.path(placeId));
+  if (item.missingSince) tellReporters(ctx, item, placeId);
 }
 /** Tells everyone who reported it missing where it turned up. */ // AUD-11
-function tellReporters(ctx: Ctx, item: s.Item, place: string) {
+function tellReporters(ctx: Ctx, item: s.Item, placeId: string | null) {
+  const members = new Set(ctx.membersOf(item.workspaceId).map((m) => m.userId));
+  const place = ctx.tree(item.workspaceId).path(placeId);
   const events = ctx.db.select().from(s.events).where(eq(s.events.itemId, item.id)).orderBy(desc(s.events.at)).limit(300).all();
   const people = new Set<string>();
   for (const e of events) {
@@ -53,6 +55,7 @@ function tellReporters(ctx: Ctx, item: s.Item, place: string) {
   if (item.missingBy) people.add(item.missingBy);
   people.delete(ctx.userId);
   for (const userId of people) {
+    if (!members.has(userId)) continue;
     ctx.notify(
       userId,
       {
@@ -61,7 +64,7 @@ function tellReporters(ctx: Ctx, item: s.Item, place: string) {
         data: {
           itemId: item.id,
           itemName: item.name,
-          place: place || t('Unsorted'),
+          place: ctx.canSee(item.workspaceId, placeId, userId) ? place || t('Unsorted') : t('a private place'), // LOC-8
           fromUserId: ctx.userId,
           fromName: ctx.userName(ctx.userId),
         },
@@ -295,6 +298,7 @@ export const itemCommands = {
       const item = ctx.item(a.itemId, 'member');
       if (!ctx.membersOf(item.workspaceId).some((m) => m.userId === a.userId) || a.userId === ctx.userId)
         throw invalid(t('That person isn’t in this workspace.'));
+      if (!ctx.canSee(item.workspaceId, item.placeId, a.userId)) throw invalid(t('It is in a private place that they can’t see.')); // LOC-8
       const waiting = ctx.db
         .select()
         .from(s.notices)

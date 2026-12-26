@@ -22,6 +22,7 @@ export function gather(ctx: Ctx, sourceId: string, placeIds: string[], itemIds: 
   for (const p of roots)
     if (p.type === 'area' || p.type === 'room') throw invalid(t('A room can’t be sent. Choose a bin, a unit or items.'));
   const branch = roots.flatMap((p) => tree.subtree(p.id));
+  if (branch.some((p) => !ctx.canSee(sourceId, p.id))) throw invalid(t('Something in it can’t be moved by you.')); // LOC-8
   const inside = inChunks(
     branch.map((p) => p.id),
     (ids) =>
@@ -248,6 +249,15 @@ export const transferCommands = {
       }
       const first = roots[0]?.name ?? sent[0]!.name;
       const more = roots.length + sent.length - 1;
+      // Everyone in both workspaces sees the title, so it says nothing about private places. (LOC-8)
+      const secret =
+        branch.some((p) => p.private) ||
+        [...roots.map((p) => p.id), ...loose.map((i) => i.placeId)].some((id) =>
+          ctx
+            .tree(a.sourceId)
+            .chain(id)
+            .some((p) => p.private),
+        );
       const transfer = ctx.db
         .insert(s.transfers)
         .values({
@@ -259,10 +269,10 @@ export const transferCommands = {
           temporary: a.temporary,
           returnOn: a.temporary ? a.returnOn : null,
           summary: {
-            title: more ? t('{first} and {more} more', { first, more }) : first,
+            title: secret ? t('Private things') : more ? t('{first} and {more} more', { first, more }) : first,
             itemCount: inside.length + sent.length,
-            names: [...roots.map((p) => p.name), ...sent.map((i) => i.name), ...inside.map((i) => i.name)].slice(0, 30),
-            ...(roots.length === 1 && !sent.length ? { code: roots[0]!.code } : {}),
+            names: secret ? [] : [...roots.map((p) => p.name), ...sent.map((i) => i.name), ...inside.map((i) => i.name)].slice(0, 30),
+            ...(roots.length === 1 && !sent.length && !secret ? { code: roots[0]!.code } : {}),
           },
           createdBy: ctx.userId,
           createdAt: ctx.at,
@@ -286,7 +296,12 @@ export const transferCommands = {
           { workspaceId: a.sourceId, placeId: p.id, type: 'sent', data: { name: p.name, from: ctx.tree(a.sourceId).path(p.parentId), to } },
           `sent.${p.id}`,
         );
-      for (const i of sent) ctx.log({ workspaceId: a.sourceId, itemId: i.id, type: 'sent', data: { name: i.name, to } }, `sent.${i.id}`);
+      const cameFrom = new Map(entries.map((e) => [e.targetId, e.originalPlaceId]));
+      for (const i of sent)
+        ctx.log(
+          { workspaceId: a.sourceId, itemId: i.id, fromPlaceId: cameFrom.get(i.id), type: 'sent', data: { name: i.name, to } },
+          `sent.${i.id}`,
+        );
       if (a.mode === 'now') complete(ctx, transfer, a.destPlaceId);
       else {
         for (const ids of chunks(branch.map((p) => p.id)))

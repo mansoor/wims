@@ -69,7 +69,8 @@ function workspaceChanges(db: Db, userId: string, w: s.Workspace, role: Role, cu
       .all() as unknown as Row[];
   }
   if (role === 'viewer') rows.people = rows.people!.map((p) => ({ ...p, phone: '', email: '' }));
-  hidePrivate(db, w.id, userId, rows, removed);
+  // After a full reset the phone starts empty, so there is nothing to take away.
+  hidePrivate(db, w.id, userId, rows, reset ? {} : removed);
 
   const involved = or(eq(s.transfers.sourceId, w.id), eq(s.transfers.destId, w.id));
   rows.transfers = db
@@ -109,8 +110,18 @@ function workspaceChanges(db: Db, userId: string, w: s.Workspace, role: Role, cu
 /** Takes out everything in private places this person wasn't chosen for. */ // LOC-8
 function hidePrivate(db: Db, workspaceId: string, userId: string, rows: Record<string, Row[]>, removed: Record<string, string[]>) {
   const tree = new Tree(db.select().from(s.places).where(eq(s.places.workspaceId, workspaceId)).all());
-  if (!tree.hasPrivate) return;
-  const hidden = new Set([...tree.byId.keys()].filter((id) => !tree.canSee(id, userId)));
+  const hidden = new Set(tree.hasPrivate ? [...tree.byId.keys()].filter((id) => !tree.canSee(id, userId)) : []);
+  // Private places that were sent on to another workspace are still named in the history here.
+  const sides = db
+    .select({ a: s.transfers.sourceId, b: s.transfers.destId })
+    .from(s.transfers)
+    .where(or(eq(s.transfers.sourceId, workspaceId), eq(s.transfers.destId, workspaceId)))
+    .all();
+  for (const id of new Set(sides.flatMap((x) => [x.a, x.b]))) {
+    if (id === workspaceId) continue;
+    const other = new Tree(db.select().from(s.places).where(eq(s.places.workspaceId, id)).all());
+    if (other.hasPrivate) for (const p of other.byId.keys()) if (!other.canSee(p, userId)) hidden.add(p);
+  }
   if (!hidden.size) return;
   const items = new Set(
     db
@@ -132,11 +143,17 @@ function hidePrivate(db: Db, workspaceId: string, userId: string, rows: Record<s
   );
   const scans = new Set(
     db
-      .select({ id: s.scans.id, placeId: s.scans.placeId })
+      .select()
       .from(s.scans)
       .where(eq(s.scans.workspaceId, workspaceId))
       .all()
-      .filter((x) => x.placeId && hidden.has(x.placeId))
+      .filter(
+        (x) =>
+          hidden.has(x.placeId!) ||
+          (x.createdBy !== userId &&
+            (x.suggestions.items.some((i) => hidden.has(i.placeId!) || (i.duplicateOf && items.has(i.duplicateOf.id))) ||
+              x.suggestions.places.some((p) => hidden.has(p.matchId!)))),
+      )
       .map((x) => x.id),
   );
   const bad = (r: Row) =>

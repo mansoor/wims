@@ -112,6 +112,8 @@ describe('invitations and accounts', () => {
     );
   });
   it('MEM-5 an invitation for someone with an account also appears in their app', async () => {
+    // Only an address that was confirmed counts, because anyone can type any address into their account.
+    h.server.db.$client.prepare('UPDATE user SET email_verified = 1 WHERE email = ?').run('sam@example.test');
     const w = newId('ws');
     await h.maya.ok(h.maya.post('/api/workspaces', { id: w, name: 'Storage', type: 'storage_unit' }));
     await h.maya.ok(
@@ -204,8 +206,8 @@ describe('passwords', () => {
     expect(first.button!.url).toMatch(/^https:\/\/out\.example\.test\/reset#/);
     const second = await link();
     const reset = (url: string, password = NEW) => h.server.client('10.0.0.61').post('/api/auth/reset', { token: tokenIn(url), password });
-    expect((await reset(first.button!.url)).code).toBe('invalid'); // A newer link replaces it.
     expect((await reset(second.button!.url)).code).toBe('ok');
+    expect((await reset(first.button!.url)).code).toBe('invalid'); // Using one ends the others.
     expect((await reset(second.button!.url, 'another-long-one-5')).code).toBe('invalid');
     expect([(await sam.get('/api/me')).status, (await phone.get('/api/me')).status]).toEqual([401, 401]);
     expect((await phone.signIn('sam@example.test')).code).toBe('unauthorized');
@@ -350,10 +352,13 @@ describe('protection', () => {
   });
   it('sets a cookie that scripts and other sites cannot use', async () => {
     const h = await home();
-    const r = await h.server
-      .client()
-      .post('/api/auth/sign-in', { email: 'maya@example.test', password: PASSWORD }, { 'x-forwarded-proto': 'https' });
-    expect(r.raw.headers['set-cookie']).toMatch(/HttpOnly.*Secure.*SameSite=Lax/i);
+    const cookie = async (from: string) => {
+      const body = { email: 'maya@example.test', password: PASSWORD };
+      return (await h.server.client(from).post('/api/auth/sign-in', body, { 'x-forwarded-proto': 'https' })).raw.headers['set-cookie'];
+    };
+    expect(await cookie('127.0.0.1')).toMatch(/HttpOnly.*Secure.*SameSite=Lax/i);
+    // Only a proxy named in the settings is believed.
+    expect(await cookie('192.168.1.9')).not.toMatch(/Secure/i);
   });
   it('SRV-7 tells an app that is too new or too old what to update', async () => {
     const h = await home();

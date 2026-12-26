@@ -112,6 +112,7 @@ export function adminRoutes(app: FastifyInstance, d: Deps) {
         nonce: newToken(),
         knownKey: d.keys.publicKey,
         timeoutMs: 6000,
+        anyAddress: true,
       });
       return { ok: true, message: t('Reaches this server securely') };
     } catch (e) {
@@ -208,9 +209,8 @@ export function adminRoutes(app: FastifyInstance, d: Deps) {
   app.post('/api/admin/confirm', async (req: Req) => {
     const who = admin(req);
     const a = parse(z.object({ current: password }), req.body);
-    d.throttle.check('confirm', who.userId, req.ip);
+    d.throttle.begin('confirm', who.userId, req.ip);
     if (!(await auth.passwordMatches(who.userId, a.current))) {
-      d.throttle.fail('confirm', who.userId, req.ip);
       throw new AppError('invalid', t('That isn’t your current password.'), { field: 'current' });
     }
     const pass = newToken();
@@ -241,8 +241,14 @@ export function adminRoutes(app: FastifyInstance, d: Deps) {
     return restore(d.backups.path(req.params.name!));
   });
   app.addContentTypeParser('application/gzip', (_req, body, done) => done(null, body));
-  app.post('/api/admin/restore', { bodyLimit: 1024 ** 4 }, async (req: Req) => {
+  // Checked before the body, which has no size limit because it goes straight to the disk. Other kinds would be held in memory.
+  const mayRestore = (req: Req, _reply: unknown, done: () => void) => {
+    admin(req);
+    if (req.headers['content-type'] !== 'application/gzip') throw new AppError('invalid', t('That isn’t a backup file.'));
     usePass(req, req.headers['x-pass'] as string);
+    done();
+  };
+  app.post('/api/admin/restore', { bodyLimit: 1024 ** 4, onRequest: mayRestore }, async (req: Req) => {
     const file = join(d.config.dataDir, 'restore-upload.tar.gz');
     try {
       await pipeline(req.body as Readable, createWriteStream(file, { mode: 0o600 }));

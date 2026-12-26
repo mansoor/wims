@@ -38,8 +38,20 @@ export class FakeServer {
     const { db } = this.world.w;
     if (path === '/identity') {
       const key = hex(ed25519.getPublicKey(this.secretKey));
-      const signature = hex(ed25519.sign(identityMessage('server-1', url.searchParams.get('nonce')!), this.secretKey));
-      return { serverId: 'server-1', name: 'WIMS', version: '1.0.0', api: 1, minApi: 1, publicKey: key, setupDone: true, signature };
+      const signature = hex(
+        ed25519.sign(identityMessage('server-1', url.searchParams.get('nonce')!, 'own', url.searchParams.get('address')!), this.secretKey),
+      );
+      return {
+        serverId: 'server-1',
+        name: 'WIMS',
+        version: '1.0.0',
+        api: 1,
+        minApi: 1,
+        publicKey: key,
+        setupDone: true,
+        address: 'own',
+        signature,
+      };
     }
     if (path === '/state') return { setupDone: true, signupOpen: false, emailOn: false, familySignIn: this.familySignIn };
     if (path === '/auth/sign-in') {
