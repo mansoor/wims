@@ -1,7 +1,7 @@
 /** The shown name. Changing it here changes it everywhere. The app ID and QR labels never use it. */
 export const APP_NAME = 'WIMS';
 export const APP_TAGLINE = 'Where Is My Stuff';
-export const VERSION = '0.1.0';
+export const VERSION = '1.0.0';
 /** Raised when the phone app and server can no longer talk to each other. */ // SRV-7
 export const API_LEVEL = 1;
 export const MIN_APP_API_LEVEL = 1;

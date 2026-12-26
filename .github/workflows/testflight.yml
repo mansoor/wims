@@ -1,0 +1,58 @@
+# Sends the iPhone app to TestFlight. Started by hand. docs/IPHONE.md says which secrets it needs.
+# Without them it still builds the app for real iPhones, and then says what is missing.
+name: TestFlight
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency:
+  group: testflight
+jobs:
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Create the iPhone project
+        env:
+          WIMS_BUILD_NUMBER: ${{ github.run_number }}
+        run: npx expo prebuild --platform ios --no-install && cd ios && pod install
+        working-directory: apps/mobile
+      # Signed for real in the last step, so that no test iPhone has to be registered first.
+      - name: Build for iPhone
+        run: |
+          set -o pipefail
+          xcodebuild archive -workspace ./*.xcworkspace -scheme "$(basename ./*.xcworkspace .xcworkspace)" -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+            COMPILER_INDEX_STORE_ENABLE=NO | grep -E "error|BUILD|ARCHIVE" || exit 1
+          ls "$RUNNER_TEMP/app.xcarchive/Products/Applications"
+        working-directory: apps/mobile/ios
+      - name: Sign and send
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
+          KEY: ${{ secrets.APPLE_API_KEY }}
+        run: |
+          for name in TEAM KEY_ID ISSUER KEY; do
+            [ -n "${!name}" ] || { echo "::warning::The app was built, but not sent: the Apple secrets are missing. See docs/IPHONE.md."; exit 0; }
+          done
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/key.p8"' EXIT
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/key.p8"
+          cat > "$RUNNER_TEMP/options.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$TEAM</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" -exportPath "$RUNNER_TEMP/out" \
+            -exportOptionsPlist "$RUNNER_TEMP/options.plist" -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"

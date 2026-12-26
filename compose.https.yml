@@ -1,0 +1,47 @@
+# Adds HTTPS, with certificates from Let's Encrypt. See docs/SETUP.md.
+# docker compose -f compose.yml -f compose.https.yml up -d
+services:
+  server:
+    # Reached only through the proxy below, and by "docker" commands.
+    ports: !override []
+    environment:
+      WIMS_TRUST_PROXY: uniquelocal
+  https:
+    container_name: wims-https
+    image: traefik:v3.8.3
+    restart: unless-stopped
+    ports: ['80:80', '443:443']
+    command:
+      - --entrypoints.http.address=:80
+      - --entrypoints.http.http.redirections.entrypoint.to=https
+      - --entrypoints.https.address=:443
+      # Long enough for a large backup over a slow line.
+      - --entrypoints.https.transport.respondingtimeouts.readtimeout=60m
+      - --providers.file.filename=/routes.yml
+      - --certificatesresolvers.wims.acme.storage=/certificates/acme.json
+      - --certificatesresolvers.wims.acme.email=${WIMS_CERT_EMAIL:-}
+      - --certificatesresolvers.wims.acme.${WIMS_CERT_CHECK:-tlschallenge=true}
+      - --global.checknewversion=false
+      - --global.sendanonymoususage=false
+    # Holds the key of your DNS company, for a home-only address.
+    env_file: [{ path: .env.dns, required: false }]
+    configs: [{ source: routes, target: /routes.yml }]
+    volumes: ['certificates:/certificates']
+    security_opt: ['no-new-privileges:true']
+configs:
+  routes:
+    content: |
+      http:
+        routers:
+          wims:
+            rule: Host(`${WIMS_DOMAIN:?Set WIMS_DOMAIN in .env}`)
+            entryPoints: [https]
+            service: wims
+            tls: { certResolver: wims }
+        services:
+          wims:
+            loadBalancer:
+              servers: [{ url: 'http://server:7430' }]
+volumes:
+  certificates:
+    name: wims-certificates
