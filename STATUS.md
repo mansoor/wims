@@ -1,18 +1,18 @@
 # WIMS status
 
-Updated: 2026-12-26 | Stage: 7 of 7 | Next action: check the trial release `v1.0.0-rc.2`, then tag `v1.0.0`
+Updated: 2026-12-26 | Stage: 7 of 7, all done | Next action: none; the steps under "Needs the owner" are left
 
 ## Stages
 
-| Stage                                 | State       | Progress                                                                       | Evidence                                                                                              |
-| ------------------------------------- | ----------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| 1 Documents and foundation            | Done        | All tasks                                                                      | Tag `stage-1`, CI run 51925610755                                                                     |
-| 2 Accounts, workspaces, places, items | Done        | All tasks                                                                      | Tag `stage-2`, CI run 51967622265: all jobs green, with the Android emulator and the iPhone simulator |
-| 3 Finding, history, moves, loans      | Done        | All tasks                                                                      | Tag `stage-3`, same run                                                                               |
-| 4 AI and photos                       | Done        | All tasks; real AI services never called                                       | Tag `stage-4`, same run                                                                               |
-| 5 "Should" requirements               | Done        | 22 of 22                                                                       | Tag `stage-5`, same run                                                                               |
-| 6 Quality                             | Done        | Accessibility, speed, security review, updates and restores, pictures compared | Tag `stage-6`, same run; the whole suite in Docker on the build computer                              |
-| 7 Release                             | In progress | Guides, HTTPS add-on, workflows and signing key done; trial release running    |                                                                                                       |
+| Stage                                 | State | Progress                                                                       | Evidence                                                                                                                                                                                                                                     |
+| ------------------------------------- | ----- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 Documents and foundation            | Done  | All tasks                                                                      | Tag `stage-1`, CI run 51925610755                                                                                                                                                                                                            |
+| 2 Accounts, workspaces, places, items | Done  | All tasks                                                                      | Tag `stage-2`, CI run 51967622265: all jobs green, with the Android emulator and the iPhone simulator                                                                                                                                        |
+| 3 Finding, history, moves, loans      | Done  | All tasks                                                                      | Tag `stage-3`, same run                                                                                                                                                                                                                      |
+| 4 AI and photos                       | Done  | All tasks; real AI services never called                                       | Tag `stage-4`, same run                                                                                                                                                                                                                      |
+| 5 "Should" requirements               | Done  | 22 of 22                                                                       | Tag `stage-5`, same run                                                                                                                                                                                                                      |
+| 6 Quality                             | Done  | Accessibility, speed, security review, updates and restores, pictures compared | Tag `stage-6`, same run; the whole suite in Docker on the build computer                                                                                                                                                                     |
+| 7 Release                             | Done  | Guides, HTTPS add-on, signed Android app, server images, clean copy tried      | Tag `stage-7`; [release v1.0.0](https://github.com/mansoor/wims/releases/tag/v1.0.0) from run 51983020001; CI run 51974356581 on the same commit: all jobs green, the iPhone job at its second start because GitHub had no free Mac at first |
 
 Stages 2 to 6 share one commit, because the first fully green run came after all of them: the iPhone simulator job was the last to work.
 
@@ -21,8 +21,8 @@ Stages 2 to 6 share one commit, because the first fully green run came after all
 - [x] 7.1 README and guides
 - [x] 7.2 HTTPS add-on, tried with a test certificate authority
 - [x] 7.3 Signing key, release and TestFlight workflows
-- [ ] 7.4 Trial release: `v1.0.0-rc.1` worked, `v1.0.0-rc.2` checks two fixes
-- [ ] 7.5 v1.0.0 with the signed Android app and server images
+- [x] 7.4 Trial releases: `v1.0.0-rc.1` and `v1.0.0-rc.2`
+- [x] 7.5 v1.0.0 with the signed Android app and server images
 - [x] 7.6 A clean copy of the public repository starts with the documented commands
 
 ## Decisions made by Claude
@@ -111,9 +111,11 @@ The development app runs on the build computer with sample data: <http://localho
 - Recording a video of a room, the app lock and the family sign-in were tested with stand-ins, never on a real phone.
 - Real AI services were never called; only the pretend one and recorded answers were used.
 - A damaged or hostile HEIC photo is only measured after it has been unpacked. Only signed-in members can send one.
+- The signed Android app of the release was not installed on a phone. The emulator test in CI uses a test build of the same code.
 
 ## Log (newest first, one line per finished task)
 
+- 2026-12-26: Released `v1.0.0`. The app carries the right signature, all checksums fit, and `compose.yml` with its default settings pulled the image without signing in and started version 1.0.0. The two trial releases stay on GitHub, marked as such.
 - 2026-12-26: Trial release `v1.0.0-rc.1`: the app carries the right signature, the checksums fit, and the image was pulled without signing in and started with `compose.yml`. Two flaws found and fixed: the arm64 file also held the amd64 image, and a Docker build record was among the files. A second trial checks this.
 - 2026-12-26: A clean copy of the public repository started with `pnpm install`, `pnpm dev` and `pnpm sample`. `pnpm dev` now waits until the page opens.
 - 2026-12-26: A photo taken while another one was being sent could be dropped without a word: its file went before its record, and was refused. Changes now go first, and a photo the server refuses is reported. Found by a browser test in CI.
