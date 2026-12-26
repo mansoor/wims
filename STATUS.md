@@ -107,6 +107,7 @@ The development app runs on the build computer with sample data: <http://localho
 ## Known problems
 
 - The HTTPS add-on was tried with Let's Encrypt's test server, not with the real one, and the DNS check for home-only names was not tried. Neither was a private network such as Tailscale.
+- The steps for Nginx Proxy Manager were checked against its source, but WIMS was not run behind it.
 - Signing and sending the iPhone app to TestFlight can't be tried without a membership.
 - Recording a video of a room, the app lock and the family sign-in were tested with stand-ins, never on a real phone.
 - Real AI services were never called; only the pretend one and recorded answers were used.
@@ -115,6 +116,7 @@ The development app runs on the build computer with sample data: <http://localho
 
 ## Log (newest first, one line per finished task)
 
+- 2026-12-26: The setup guide has steps for Nginx Proxy Manager. Its extra file was tried with the released image: the port is closed, and the visitor's real address is recognised.
 - 2026-12-26: Released `v1.0.0`. The app carries the right signature, all checksums fit, and `compose.yml` with its default settings pulled the image without signing in and started version 1.0.0. The two trial releases stay on GitHub, marked as such.
 - 2026-12-26: Trial release `v1.0.0-rc.1`: the app carries the right signature, the checksums fit, and the image was pulled without signing in and started with `compose.yml`. Two flaws found and fixed: the arm64 file also held the amd64 image, and a Docker build record was among the files. A second trial checks this.
 - 2026-12-26: A clean copy of the public repository started with `pnpm install`, `pnpm dev` and `pnpm sample`. `pnpm dev` now waits until the page opens.

@@ -89,7 +89,56 @@ A certificate you make yourself does not work: Android apps refuse those.
 
 ### If you already have an HTTPS proxy
 
-Send it to port 7430, and set `WIMS_TRUST_PROXY` in `.env` to the proxy's address or network, such as `192.168.1.5` or `172.16.0.0/12`. WIMS slows down password guessing by address. Without this setting, all visitors look like one. The proxy must replace any `X-Forwarded-For` header that visitors send, and allow large uploads for restoring backups. Set `WIMS_BIND=127.0.0.1` if the proxy runs on the same computer.
+Make the admin account first, at `http://<server's home address>:7430`. Then send the proxy to port 7430, and set `WIMS_TRUST_PROXY` in `.env` to the proxy's address or network, such as `192.168.1.5` or `172.16.0.0/12`, and nothing wider. WIMS slows down password guessing by address. Without this setting, all visitors look like one. The proxy must put the visitor's address in `X-Forwarded-For`, pass on the `Host` header, and allow large uploads for restoring backups. Set `WIMS_BIND=127.0.0.1` if the proxy runs directly on the same computer, not in Docker.
+
+#### Nginx Proxy Manager
+
+1. Tell WIMS about the proxy.
+
+   **If it runs in Docker on the same server,** set in `.env`:
+
+   ```sh
+   WIMS_TRUST_PROXY=172.16.0.0/12
+   ```
+
+   Then make a file `compose.override.yml` next to `compose.yml`. It closes port 7430, so that WIMS is only reached through the proxy:
+
+   ```yaml
+   services:
+     server:
+       ports: !override []
+       networks: [proxy]
+   networks:
+     proxy:
+       external: true
+       name: npm_default
+   ```
+
+   Replace `npm_default` with the name of the proxy's network, which `docker network ls` shows. `docker network inspect` shows its addresses. If they don't start with 172.16 to 172.31, use its subnet for `WIMS_TRUST_PROXY`.
+
+   **If it runs on another machine,** set `WIMS_TRUST_PROXY` to that machine's address. You don't need the extra file.
+
+2. Run `docker compose up -d` again.
+3. In Nginx Proxy Manager, add a proxy host:
+
+   | Setting               | Value                                                                                              |
+   | --------------------- | -------------------------------------------------------------------------------------------------- |
+   | Domain                | Your name, such as `wims.example.com`                                                              |
+   | Scheme                | `http`                                                                                             |
+   | Forward to            | `wims`, port `7430`. If the proxy is on another machine: the WIMS server's home address, port 7430 |
+   | Cache Assets          | Off                                                                                                |
+   | Block Common Exploits | Off. It looks for certain words, and can block harmless requests                                   |
+   | Access List           | Publicly Accessible. A password in the proxy would stop the phone app                              |
+   | SSL                   | A Let's Encrypt certificate, with Force SSL on                                                     |
+
+4. Under Advanced, add these lines, because AI suggestions can take longer than the usual 90 seconds:
+
+   ```nginx
+   proxy_read_timeout 300s;
+   proxy_send_timeout 300s;
+   ```
+
+Use `https://wims.example.com` as the public address in WIMS. A backup of more than 2,000 MB is too large to restore through this proxy; use the command in [BACKUP.md](BACKUP.md) instead.
 
 ## 3. Tell WIMS its addresses, and connect the phones
 
@@ -118,6 +167,7 @@ Send it to port 7430, and set `WIMS_TRUST_PROXY` in `.env` to the proxy's addres
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | The page doesn't open                        | `docker compose ps` must say "healthy". `docker compose logs server` says why if not              |
 | "Port is already allocated"                  | Set another `WIMS_HOST_PORT` in `.env`                                                            |
+| Nginx Proxy Manager says "502 Bad Gateway"   | WIMS isn't on the proxy's network. Check the name in `compose.override.yml`                       |
 | The browser warns about the certificate      | `docker compose -f compose.yml -f compose.https.yml logs https` shows what Let's Encrypt answered |
 | The iPhone app doesn't find the home address | Settings, Privacy & Security, Local Network: turn WIMS on                                         |
 | The admin forgot the password                | `docker compose exec server node dist/cli.js reset-password you@example.com`                      |
