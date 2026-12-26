@@ -27,7 +27,7 @@ for (const line of plan.split('\n')) {
     for (const x of m[4].matchAll(/, (\d+)(?: to (\d+))?/g)) add(x[1], x[2]);
   }
 }
-const isTest = (f) => /\.test\.tsx?$|\.spec\.ts$|^e2e\/|maestro|^scripts/check-/.test(f);
+const isTest = (f) => /\.test\.tsx?$|\.spec\.ts$|^e2e\/|maestro|^scripts\/check-/.test(f);
 const code = {};
 const tests = {};
 const manual = {};

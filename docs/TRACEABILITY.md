@@ -2,7 +2,7 @@
 
 Built by `pnpm trace` from requirement IDs in the plan, code comments and test titles. Do not edit by hand. CI runs every test listed here, so "Tested" means the test exists and passes on the main branch.
 
-Must: 123 of 123 tested. Should: 21 of 22 tested. Acceptance tests: 24 of 24 automated.
+Must: 123 of 123 tested. Should: 22 of 22 tested. Acceptance tests: 24 of 24 automated.
 
 ## Acceptance tests
 
@@ -45,7 +45,7 @@ Must: 123 of 123 tested. Should: 21 of 22 tested. Acceptance tests: 24 of 24 aut
 | SRV-6 | Must | 2 | One command backs up the database and photos, and one restores them. | `server/src/backup.ts`, `server/src/routes-admin.ts`, `web/src/pages/admin.tsx` | `server/test/backup.test.ts`, `server/test/cli.test.ts`, `server/test/photos.test.ts` | Tested |
 | SRV-7 | Must | 1 | Updates change the database automatically. The app says clearly when the app and server versions do not match. | `server/src/auth.ts`, `core/src/config.ts` | `server/test/accounts.test.ts`, `server/test/health.test.ts` | Tested |
 | SRV-8 | Must | 1 | WIMS sends no usage data to its developers. | `server/src/auth.ts` | `server/test/accounts.test.ts` | Tested |
-| SRV-9 | Should | 5 | Ready-made server images cover Intel/AMD and ARM machines, including a Raspberry Pi. | `.github/workflows/ci.yml` |  | To do |
+| SRV-9 | Should | 5 | Ready-made server images cover Intel/AMD and ARM machines, including a Raspberry Pi. | `.github/workflows/ci.yml` | `scripts/check-image.sh` | Tested |
 | SRV-10 | Later |  | One phone can connect to more than one WIMS server. |  |  | Not in version 1 |
 | NET-1 | Must | 2 | The server admin can set and change the home and public addresses without rebuilding the server or the app. | `server/src/settings.ts`, `web/src/pages/admin.tsx` | `server/test/routes.test.ts` | Tested |
 | NET-2 | Must | 2 | The app tries the home address first and switches to the public one when away. It switches back at home, without a new sign-in. | `mobile/app/_layout.tsx`, `mobile/src/net.ts`, `mobile/src/screens/more.tsx` +1 | `core/test/rules.test.ts` | Tested |
