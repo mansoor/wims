@@ -105,6 +105,15 @@ test('WEB-8 every phone screen opens and passes the accessibility rules', async 
   await back(maya);
   await button(maya, 'It’s not here').click();
   await seen();
+  await tab(maya, /^Places/);
+  await maya
+    .getByRole('button', { name: /^Garage/ })
+    .first()
+    .click();
+  await seen();
+  await button(maya, 'Label').click();
+  await seen();
+  await button(maya, 'Close').click();
   expect([...new Set(problems)]).toEqual([]);
 });
 test('MEM-2 a removed member loses the workspace on their phone', async () => {

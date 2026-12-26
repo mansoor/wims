@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { Api, as, OWNER, PASSWORD, ready, SAM, signIn } from '../helpers';
+import { accessible, Api, as, OWNER, PASSWORD, ready, SAM, signIn } from '../helpers';
 
 // One long path through the parts that are tested on their own elsewhere, the way a family would go through them.
-test('SRV-1, SRV-6, AT-7, FND-1 a family settles in, lends, loses everything and gets it back', async ({ browser }) => {
+test('SRV-1, SRV-6, AT-7, AUD-6, FND-1 a family settles in, lends, loses everything and gets it back', async ({ browser }) => {
   const { page, api, home } = await ready(browser, true);
 
   await test.step('Sam joins with a link, on a phone browser', async () => {
@@ -44,6 +44,13 @@ test('SRV-1, SRV-6, AT-7, FND-1 a family settles in, lends, loses everything and
     await page.getByRole('button', { name: 'Returned: Cordless drill' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Nothing is lent out.')).toBeVisible();
+  });
+  await test.step('The shelf remembers all of it', async () => {
+    await page.goto(`/places/${await api.place(home, 'Shelf 2')}`);
+    await page.getByRole('button', { name: 'History' }).click();
+    await expect(page.getByRole('dialog').getByText(/Sam: took it/)).toBeVisible();
+    await accessible(page);
+    await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
   });
   await test.step('Maya makes a backup', async () => {
     await page.goto('/admin');

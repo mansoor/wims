@@ -1,4 +1,16 @@
-import { LIMITS, suggestPlaceName, t, type PlaceType, type ResultOf, nItems, nPlaces } from '@wims/core';
+import {
+  LIMITS,
+  detailText,
+  didText,
+  fullWhenText,
+  nItems,
+  nPlaces,
+  suggestPlaceName,
+  t,
+  whenText,
+  type PlaceType,
+  type ResultOf,
+} from '@wims/core';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { addPhoto, canEdit, change, newId, useAction, useRead } from '../api';
@@ -324,9 +336,38 @@ function ChosenPlace(p: { id: string; edits: boolean; canSend: boolean; onBack: 
     </>
   );
 }
+/** Everything that happened to this place and to what is in it. */ // AUD-6
+function PlaceHistory({ place, onClose }: { place: Place; onClose: () => void }) {
+  const q = useRead('place.history', { id: place.id });
+  return (
+    <Dialog wide title={t('What happened in {place}', { place: place.name })} onClose={onClose}>
+      <Load q={q}>
+        {(list) =>
+          list.length ? (
+            <ul className="rows">
+              {list.map((e) => (
+                <li key={e.id} className="row">
+                  <span className="body">
+                    <b>{e.subject}</b>
+                    <small>
+                      {e.actor}: {didText(e.type)} · <span title={fullWhenText(e.at)}>{whenText(e.at)}</span>
+                      {detailText(e) && ` · ${detailText(e)}`}
+                    </small>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty>{t('Nothing has happened here yet.')}</Empty>
+          )
+        }
+      </Load>
+    </Dialog>
+  );
+}
 /** Name, code, position, buttons, and what is inside. */
 function ThisPlace({ place, edits, canSend, showItems }: { place: Place; edits: boolean; canSend: boolean; showItems?: boolean }) {
-  const [open, setOpen] = useState<'edit' | 'move' | 'delete' | null>(null);
+  const [open, setOpen] = useState<'edit' | 'move' | 'history' | 'delete' | null>(null);
   const [all, setAll] = useState(false);
   const act = useAction();
   const navigate = useNavigate();
@@ -357,6 +398,7 @@ function ThisPlace({ place, edits, canSend, showItems }: { place: Place; edits: 
             </>
           )}
           <LinkButton to={`/labels?place=${place.id}`}>{t('Print labels')}</LinkButton>
+          {edits && <Button onClick={() => setOpen('history')}>{t('History')}</Button>}
           {edits && !place.transferId && canSend && (place.type === 'container' || place.type === 'unit') && (
             <LinkButton to={`/transfers/new?places=${place.id}&from=${place.workspaceId}`}>{t('Send to another property')}</LinkButton>
           )}
@@ -368,6 +410,7 @@ function ThisPlace({ place, edits, canSend, showItems }: { place: Place; edits: 
         </div>
         <Outcome act={act} />
       </div>
+      {open === 'history' && <PlaceHistory place={place} onClose={() => setOpen(null)} />}
       <ul className="rows inside">
         {place.children.map((c) => (
           <li key={c.id}>

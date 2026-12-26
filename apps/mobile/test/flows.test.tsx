@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { app } from '../src/state';
 import { contacts, files, scheduled } from './fakes/platform';
 import { online, press, server, settled, signedIn, type } from './app';
@@ -146,4 +147,18 @@ it('LON-7, MEM-5 plans loan reminders on this phone, and none when they are turn
   await act(async () => app.setMe({ ...app.me!, prefs: { ...app.me!.prefs, loans: false } }));
   await act(async () => void (await app.sync()));
   await waitFor(() => expect(scheduled.list).toEqual([]));
+});
+
+it('AUD-6, LOC-7 a bin shows what happened to everything in it, and its label holds only its permanent ID', async () => {
+  await openDrill();
+  await press('Took it');
+  await act(async () => router.push('/place/pl-drills'));
+  await screen.findByText('What happened here');
+  expect(screen.getByText('You: took it')).toBeTruthy();
+  await press('Label');
+  expect(screen.getByTestId('label-pl-drills')).toBeTruthy();
+  await press('Print or save');
+  const { html } = (jest.requireMock<{ printAsync: jest.Mock }>('expo-print').printAsync.mock.calls[0] as [{ html: string }])[0];
+  expect(html).toContain('Drills bin');
+  expect(html).not.toMatch(/https?:/);
 });

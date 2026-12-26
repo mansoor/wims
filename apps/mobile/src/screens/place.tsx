@@ -1,8 +1,23 @@
-import { LIMITS, colors, nItems, suggestPlaceName, t, type PlaceType, type ResultOf } from '@wims/core';
+import {
+  LIMITS,
+  colors,
+  detailText,
+  didText,
+  fullWhenText,
+  nItems,
+  suggestPlaceName,
+  t,
+  whenText,
+  type PlaceType,
+  type ResultOf,
+} from '@wims/core';
+import * as Print from 'expo-print';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { VideoView, useVideoPlayer } from 'expo-video';
+import { create } from 'qrcode';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { FixOutlines, OutlineSheet } from '../draw';
 import { newId } from '../ids';
 import { Chip, ItemLine, PhotoBtn, PlaceField, PlacePicker, Select, SuggestField, type Picked } from '../parts';
@@ -75,7 +90,7 @@ function PlaceView({ place }: { place: Place }) {
   const edits = canEdit(role) && !place.transferId;
   const canSend = edits && spaces.filter((s) => canEdit(s.role)).length > 1 && (place.type === 'container' || place.type === 'unit');
   const [photoAt, setPhotoAt] = useState(0);
-  const [open, setOpen] = useState<'move' | 'delete' | 'fix' | null>(null);
+  const [open, setOpen] = useState<'move' | 'delete' | 'fix' | 'label' | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
   const act = useAction();
   const photo = place.photos[Math.min(photoAt, place.photos.length - 1)];
@@ -171,6 +186,11 @@ function PlaceView({ place }: { place: Place }) {
           </Btn>
         )}
       </Section>
+      {canEdit(role) && <PlaceHistory id={place.id} />}
+      <Btn icon="qr" onPress={() => setOpen('label')}>
+        {t('Label')}
+      </Btn>
+      {open === 'label' && <LabelSheet place={place} onClose={() => setOpen(null)} />}
       {edits && (
         <Section title={t('Change this place')}>
           <Foot>
@@ -245,6 +265,82 @@ function PlaceView({ place }: { place: Place }) {
         />
       )}
     </Screen>
+  );
+}
+/** The dark squares of a QR code, as one SVG path. */
+function squares(text: string) {
+  const { size, data } = create(text, { errorCorrectionLevel: 'M' }).modules;
+  let path = '';
+  for (let i = 0; i < size * size; i++) if (data[i]) path += `M${(i % size) + 2} ${Math.floor(i / size) + 2}h1v1h-1z`;
+  return { size: size + 4, path };
+}
+const plain = (x: string) => x.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+/** One label to print or to show to another phone. It holds only the permanent place ID. */ // LOC-7, NET-7
+function LabelSheet({ place, onClose }: { place: Place; onClose: () => void }) {
+  const act = useAction();
+  const { size, path } = squares(place.id);
+  const above = place.chain
+    .slice(0, -1)
+    .map((c) => c.name)
+    .join(' › ');
+  const print = () =>
+    act.run(async () => {
+      const html = `<body style="font-family:sans-serif;display:flex;gap:6mm;align-items:center"><svg width="36mm" height="36mm" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges"><path d="${path}"/></svg><div><b style="font-size:20pt">${plain(place.name)}</b><br><code style="font-size:14pt">${plain(place.code)}</code><br><small>${plain(above)}</small></div></body>`;
+      // Closing the print window is not a mistake.
+      await Print.printAsync({ html }).catch(() => undefined);
+    });
+  return (
+    <Sheet title={place.name} onClose={onClose}>
+      <View
+        accessible
+        role="img"
+        aria-label={t('Label of {place}', { place: place.name })}
+        testID={`label-${place.id}`}
+        style={{ alignSelf: 'center', backgroundColor: '#FFFFFF', padding: 8, borderRadius: 12 }}
+      >
+        <Svg width={220} height={220} viewBox={`0 0 ${size} ${size}`}>
+          <Path d={path} fill="#000000" />
+        </Svg>
+      </View>
+      <Muted center>{t('Scan it with this app, on any phone in the family, to see what’s inside.')}</Muted>
+      <Outcome act={act} />
+      <Btn kind="primary" busy={act.busy} onPress={() => void print()}>
+        {t('Print or save')}
+      </Btn>
+      <Muted center>{t('Whole sheets of labels are in the web app.')}</Muted>
+    </Sheet>
+  );
+}
+/** Everything that happened to this place and to what is in it. */ // AUD-6
+function PlaceHistory({ id }: { id: string }) {
+  const list = useRead('place.history', { id }).data ?? [];
+  const [all, setAll] = useState(false);
+  const shown = all ? list : list.slice(0, 5);
+  if (!list.length) return null;
+  return (
+    <Section title={t('What happened here')}>
+      <Rows>
+        {shown.map((e) => (
+          <Row
+            key={e.id}
+            title={e.subject}
+            lines={
+              <>
+                <Txt size={15}>
+                  {e.actor}: {didText(e.type)}
+                </Txt>
+                <Muted accessibilityLabel={fullWhenText(e.at)}>{[whenText(e.at), detailText(e)].filter(Boolean).join(' · ')}</Muted>
+              </>
+            }
+          />
+        ))}
+      </Rows>
+      {list.length > shown.length && (
+        <Btn kind="text" onPress={() => setAll(true)}>
+          {t('Show all {n}', { n: list.length })}
+        </Btn>
+      )}
+    </Section>
   );
 }
 /** The video of a room scan, if someone chose to keep it on this phone. */ // SCN-9

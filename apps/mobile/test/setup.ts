@@ -9,3 +9,4 @@ jest.mock('../src/platform/contacts', () => jest.requireActual<typeof import('./
 jest.mock('@expo-google-fonts/hanken-grotesk', () => ({ useFonts: () => [true, null] }));
 jest.mock('@expo-google-fonts/jetbrains-mono', () => ({}));
 jest.mock('expo-network', () => ({ addNetworkStateListener: () => ({ remove: () => undefined }) }));
+jest.mock('expo-print', () => ({ printAsync: jest.fn(async () => undefined) }));
