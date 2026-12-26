@@ -1,0 +1,540 @@
+import { and, desc, eq, gt, isNull, ne } from 'drizzle-orm';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { AppError, LIMITS, WORKSPACE_COLORS, addMember, fields as f, invalid, notFound, t, type Role } from '@wims/core';
+import { COOKIE, cleanEmail, newId, newToken, type SignedIn } from './auth';
+import { ctxFor, type Deps, type Req } from './deps';
+import { email, parse, password, personName } from './parse';
+import { checkPassword } from './passwords';
+import * as s from './schema';
+
+const DAY = 86_400_000;
+const roleWord = (r: Role) => (r === 'owner' ? t('owner') : r === 'member' ? t('member') : t('viewer'));
+
+export function authRoutes(app: FastifyInstance, d: Deps) {
+  const { db, auth, settings, throttle, jobs } = d;
+  const mail = (to: string, subject: string, lines: string[], button?: { text: string; url: string }) => {
+    if (settings.emailOn) jobs.add('mail', { to, subject, lines, button });
+  };
+  /** Phones ask for a token to keep in secure storage. Browsers get a cookie that scripts can't read. */
+  const signedIn = async (req: Req, reply: Parameters<Deps['auth']['setCookie']>[1], userId: string) => {
+    const device = typeof req.headers['x-device'] === 'string' ? decodeURIComponent(req.headers['x-device']) : undefined;
+    const token = await auth.startSession(userId, req, device);
+    if (req.headers['x-client'] === 'app') return { token, me: me(userId) };
+    auth.setCookie(req, reply, token);
+    return { me: me(userId) };
+  };
+  const me = (userId: string) => {
+    const user = auth.user(userId)!;
+    const info = auth.info(userId)!;
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      emailVerified: user.emailVerified,
+      isAdmin: info.isAdmin,
+      hasPassword: !!db
+        .select()
+        .from(s.account)
+        .where(and(eq(s.account.userId, userId), eq(s.account.providerId, 'credential')))
+        .get(),
+      prefs: info.prefs,
+      emailOn: settings.emailOn,
+      addresses: settings.get('addresses'),
+      serverId: d.keys.serverId,
+      historyMonths: settings.get('historyMonths'),
+    };
+  };
+  /** Tells the person inside the app, and by email if it is set up. */ // ACC-7
+  const tellPerson = (userId: string, type: 'password_changed' | 'email_changed', to: string, line: string) => {
+    db.insert(s.notices)
+      .values({ id: newId(), userId, type, data: { email: auth.user(userId)!.email }, createdAt: Date.now() })
+      .run();
+    mail(to, line, [line, t('If this wasn’t you, reset your password now and tell the server admin.')]);
+  };
+  const sendVerification = (userId: string) => {
+    const user = auth.user(userId)!;
+    if (!settings.emailOn || user.emailVerified) return;
+    const token = auth.makeToken('verify', userId, 7 * 24 * 60, user.email);
+    mail(
+      user.email,
+      t('Confirm your email address'),
+      [t('Hello {name}. Please confirm that this is your email address.', { name: user.name })],
+      {
+        text: t('Confirm'),
+        url: settings.link(`/confirm-email#${token}`),
+      },
+    );
+  };
+
+  // --- Setup --- // SRV-2
+  app.get('/api/state', () => {
+    const oidc = settings.get('oidc');
+    return {
+      setupDone: auth.setupDone,
+      signupOpen: settings.get('signupOpen'),
+      emailOn: settings.emailOn,
+      familySignIn: oidc.issuer ? oidc.label || t('Family sign-in') : '',
+    };
+  });
+  app.post('/api/setup', async (req: Req, reply) => {
+    if (auth.setupDone) throw new AppError('forbidden', t('This server is already set up. Sign in instead.'));
+    const a = parse(
+      z.object({ name: personName, email, password, workspace: z.object({ name: f.name, type: f.workspaceType }).optional() }),
+      req.body,
+    );
+    await checkPassword(a.password, [a.name, a.email.split('@')[0]!], d.leaked);
+    const id = await auth.createAccount({ ...a, emailVerified: false }, () => {
+      if (auth.setupDone) throw new AppError('forbidden', t('This server is already set up. Sign in instead.'));
+      return { isAdmin: true };
+    });
+    if (a.workspace) {
+      const ctx = ctxFor(db, id, newId());
+      const workspaceId = newId();
+      db.insert(s.workspaces)
+        .values({ id: workspaceId, ...a.workspace, color: WORKSPACE_COLORS[0], createdAt: Date.now() })
+        .run();
+      addMember(ctx, workspaceId, id, 'owner');
+    }
+    return signedIn(req, reply, id);
+  });
+
+  // --- Signing in and out --- // WEB-1
+  app.post('/api/auth/sign-in', async (req: Req, reply) => {
+    const a = parse(z.object({ email, password }), req.body);
+    throttle.check('sign-in', a.email, req.ip);
+    const user = auth.byEmail(a.email);
+    const ok = await auth.passwordMatches(user?.id, a.password);
+    if (!ok || !user) {
+      throttle.fail('sign-in', a.email, req.ip);
+      throw new AppError('unauthorized', t('That email and password don’t match.'));
+    }
+    if (auth.info(user.id)?.disabled) throw new AppError('forbidden', t('This account is turned off. Ask the server admin.'));
+    throttle.clear('sign-in', a.email, req.ip);
+    return signedIn(req, reply, user.id);
+  });
+  app.post('/api/auth/sign-out', (req: Req, reply) => {
+    const who = auth.maybeUser(req);
+    if (who) db.delete(s.session).where(eq(s.session.id, who.sessionId)).run();
+    void reply.clearCookie(COOKIE, { path: '/' });
+    return { ok: true };
+  });
+  app.post('/api/auth/sign-up', async (req: Req, reply) => {
+    // SRV-4: closed unless the admin opens it.
+    if (!settings.get('signupOpen'))
+      throw new AppError('forbidden', t('Accounts here are by invitation. Ask someone in the family for one.'));
+    const a = parse(z.object({ name: personName, email, password }), req.body);
+    throttle.check('sign-up', '', req.ip);
+    throttle.fail('sign-up', '', req.ip);
+    await checkPassword(a.password, [a.name, a.email.split('@')[0]!], d.leaked);
+    const id = await auth.createAccount({ ...a, emailVerified: false }, () => ({ isAdmin: false }));
+    sendVerification(id);
+    return signedIn(req, reply, id);
+  });
+
+  // --- Passwords ---
+  const sendReset = (userId: string) => {
+    const user = auth.user(userId)!;
+    const token = auth.makeToken('reset', userId, LIMITS.resetMinutes);
+    mail(
+      user.email,
+      t('Reset your password'),
+      [
+        t('Hello {name}. Use this link to choose a new password. It works once, for {n} minutes.', {
+          name: user.name,
+          n: LIMITS.resetMinutes,
+        }),
+        t('If you didn’t ask for this, you can ignore it.'),
+      ],
+      { text: t('Choose a new password'), url: settings.link(`/reset#${token}`) },
+    );
+  };
+  /** The same answer whether or not the account exists. */ // ACC-5
+  app.post('/api/auth/forgot', (req: Req) => {
+    const a = parse(z.object({ email }), req.body);
+    throttle.check('forgot', a.email, req.ip);
+    throttle.fail('forgot', a.email, req.ip);
+    const user = auth.byEmail(a.email);
+    if (user && settings.emailOn) sendReset(user.id);
+    return { ok: true, emailOn: settings.emailOn };
+  });
+  /** With a link from an email, or an email address plus the admin's one-time code. */ // ACC-6
+  app.post('/api/auth/reset', async (req: Req) => {
+    const a = parse(z.object({ token: z.string().max(100), email: email.optional(), password }), req.body);
+    const account = a.email ?? '';
+    throttle.check('reset', account, req.ip);
+    const user = a.email ? auth.byEmail(a.email) : undefined;
+    const row = a.email && !user ? null : auth.findToken(a.email ? ['code'] : ['reset'], a.token, user?.id);
+    if (!row) {
+      throttle.fail('reset', account, req.ip);
+      throw invalid(
+        a.email
+          ? t('That code is wrong, used or expired. Ask the admin for a new one.')
+          : t('This link was already used or has expired. Ask for a new one.'),
+      );
+    }
+    const owner = auth.user(row.userId)!;
+    await checkPassword(a.password, [owner.name, owner.email.split('@')[0]!], d.leaked);
+    if (!auth.useToken(row.id)) throw invalid(t('This link was already used or has expired. Ask for a new one.'));
+    await auth.setPassword(owner.id, a.password);
+    auth.endSessions(owner.id);
+    if (row.kind === 'reset') db.update(s.user).set({ emailVerified: true }).where(eq(s.user.id, owner.id)).run();
+    throttle.clear('sign-in', owner.email, req.ip);
+    tellPerson(owner.id, 'password_changed', owner.email, t('Your password was changed'));
+    return { ok: true };
+  });
+  app.post('/api/me/password', async (req: Req) => {
+    const who = auth.requireUser(req);
+    const a = parse(z.object({ current: password, password }), req.body);
+    await confirmPassword(who, a.current, req.ip);
+    const user = auth.user(who.userId)!;
+    await checkPassword(a.password, [user.name, user.email.split('@')[0]!], d.leaked);
+    await auth.setPassword(who.userId, a.password);
+    auth.endSessions(who.userId, who.sessionId); // ACC-3
+    tellPerson(who.userId, 'password_changed', user.email, t('Your password was changed'));
+    return { ok: true };
+  });
+  const confirmPassword = async (who: SignedIn, value: string, ip: string) => {
+    throttle.check('confirm', who.userId, ip);
+    if (await auth.passwordMatches(who.userId, value)) return throttle.clear('confirm', who.userId, ip);
+    throttle.fail('confirm', who.userId, ip);
+    throw new AppError('invalid', t('That isn’t your current password.'), { field: 'current' });
+  };
+  /** For someone signed in who forgot the current password. */ // ACC-4
+  app.post('/api/me/reset-link', (req: Req) => {
+    const who = auth.requireUser(req);
+    if (!settings.emailOn) throw new AppError('unavailable', t('This server can’t send email. Ask the server admin for a one-time code.'));
+    throttle.check('forgot', who.email, req.ip);
+    throttle.fail('forgot', who.email, req.ip);
+    sendReset(who.userId);
+    return { ok: true };
+  });
+
+  // --- My account ---
+  app.get('/api/me', (req: Req) => me(auth.requireUser(req).userId));
+  app.patch('/api/me', (req: Req) => {
+    const { userId } = auth.requireUser(req);
+    const a = parse(
+      z.object({
+        name: personName.optional(),
+        prefs: z
+          .object({
+            loans: z.boolean(),
+            transfers: z.boolean(),
+            invitations: z.boolean(),
+            lastWorkspaceId: f.id.nullable(),
+            aiConsent: z.string().max(200),
+          })
+          .partial()
+          .optional(),
+      }),
+      req.body,
+    );
+    if (a.name) {
+      db.update(s.user).set({ name: a.name, updatedAt: new Date() }).where(eq(s.user.id, userId)).run();
+      db.update(s.profiles).set({ name: a.name }).where(eq(s.profiles.id, userId)).run();
+    }
+    if (a.prefs)
+      db.update(s.accounts)
+        .set({ prefs: { ...auth.info(userId)!.prefs, ...a.prefs } })
+        .where(eq(s.accounts.userId, userId))
+        .run();
+    return me(userId);
+  });
+  app.post('/api/me/email', async (req: Req) => {
+    const who = auth.requireUser(req);
+    const a = parse(z.object({ email, current: password }), req.body);
+    await confirmPassword(who, a.current, req.ip);
+    if (a.email === who.email) return me(who.userId);
+    const taken = () => new AppError('conflict', t('Another account already uses that email.'), { field: 'email' });
+    if (auth.byEmail(a.email)) throw taken();
+    db.update(s.user).set({ email: a.email, emailVerified: false, updatedAt: new Date() }).where(eq(s.user.id, who.userId)).run();
+    tellPerson(who.userId, 'email_changed', who.email, t('Your email address was changed to {email}', { email: a.email }));
+    sendVerification(who.userId);
+    return me(who.userId);
+  });
+  app.post('/api/me/verify', (req: Req) => {
+    sendVerification(auth.requireUser(req).userId);
+    return { ok: true };
+  });
+  app.post('/api/auth/verify', (req: Req) => {
+    const a = parse(z.object({ token: z.string().max(100) }), req.body);
+    const row = auth.findToken(['verify'], a.token);
+    const user = row && auth.user(row.userId);
+    if (!row || !user || user.email !== row.data || !auth.useToken(row.id))
+      throw invalid(t('This link was already used or has expired. Ask for a new one.'));
+    db.update(s.user).set({ emailVerified: true }).where(eq(s.user.id, user.id)).run();
+    return { ok: true };
+  });
+  // ACC-9
+  app.get('/api/me/sessions', (req: Req) => {
+    const who = auth.requireUser(req);
+    return db
+      .select()
+      .from(s.session)
+      .where(and(eq(s.session.userId, who.userId), gt(s.session.expiresAt, new Date())))
+      .orderBy(desc(s.session.updatedAt))
+      .all()
+      .map((x) => ({
+        id: x.id,
+        device: x.userAgent ?? '',
+        address: x.ipAddress ?? '',
+        since: +x.createdAt,
+        lastUsed: +x.updatedAt,
+        current: x.id === who.sessionId,
+      }));
+  });
+  app.delete('/api/me/sessions/:id', (req: Req) => {
+    const who = auth.requireUser(req);
+    const done = db
+      .delete(s.session)
+      .where(and(eq(s.session.id, req.params.id!), eq(s.session.userId, who.userId)))
+      .run();
+    if (!done.changes) throw notFound();
+    return { ok: true };
+  });
+  /** Workspaces that would be left without an owner. */
+  const soleOwnerOf = (userId: string) =>
+    db
+      .select({ id: s.workspaces.id, name: s.workspaces.name })
+      .from(s.memberships)
+      .innerJoin(s.workspaces, eq(s.workspaces.id, s.memberships.workspaceId))
+      .where(
+        and(
+          eq(s.memberships.userId, userId),
+          eq(s.memberships.role, 'owner'),
+          isNull(s.memberships.removedAt),
+          isNull(s.workspaces.deletedAt),
+        ),
+      )
+      .all()
+      .filter(
+        (w) =>
+          !db
+            .select()
+            .from(s.memberships)
+            .where(
+              and(
+                eq(s.memberships.workspaceId, w.id),
+                eq(s.memberships.role, 'owner'),
+                isNull(s.memberships.removedAt),
+                ne(s.memberships.userId, userId),
+              ),
+            )
+            .get(),
+      );
+  // ACC-10
+  app.delete('/api/me', async (req: Req, reply) => {
+    const who = auth.requireUser(req);
+    const a = parse(z.object({ current: password }), req.body);
+    await confirmPassword(who, a.current, req.ip);
+    const owned = soleOwnerOf(who.userId);
+    if (owned.length)
+      throw new AppError(
+        'conflict',
+        t('You are the only owner of {names}. Make someone else an owner, or delete it, first.', {
+          names: owned.map((w) => w.name).join(', '),
+        }),
+        { workspaces: owned },
+      );
+    if (
+      who.isAdmin &&
+      !db
+        .select()
+        .from(s.accounts)
+        .where(and(eq(s.accounts.isAdmin, true), eq(s.accounts.disabled, false), ne(s.accounts.userId, who.userId)))
+        .get()
+    )
+      throw new AppError('conflict', t('You are the only server admin. Make someone else an admin first.'));
+    db.transaction((tx) => {
+      const now = Date.now();
+      tx.update(s.memberships)
+        .set({ removedAt: now })
+        .where(and(eq(s.memberships.userId, who.userId), isNull(s.memberships.removedAt)))
+        .run();
+      // History keeps its entries, but no longer says who it was.
+      tx.update(s.profiles)
+        .set({ name: t('Former member') })
+        .where(eq(s.profiles.id, who.userId))
+        .run();
+      tx.delete(s.notices).where(eq(s.notices.userId, who.userId)).run();
+      tx.delete(s.oneTimeTokens).where(eq(s.oneTimeTokens.userId, who.userId)).run();
+      tx.delete(s.accounts).where(eq(s.accounts.userId, who.userId)).run();
+      tx.delete(s.user).where(eq(s.user.id, who.userId)).run();
+    });
+    void reply.clearCookie(COOKIE, { path: '/' });
+    return { ok: true };
+  });
+
+  // --- Invitations --- // MEM-1
+  const usable = (i: typeof s.invitations.$inferSelect | undefined) =>
+    i && !i.usedAt && !i.revokedAt && i.expiresAt > Date.now() ? i : null;
+  const names = (grants: s.Grant[]) =>
+    grants.flatMap((g) => {
+      const w = db
+        .select()
+        .from(s.workspaces)
+        .where(and(eq(s.workspaces.id, g.workspaceId), isNull(s.workspaces.deletedAt)))
+        .get();
+      return w ? [{ ...g, name: w.name }] : [];
+    });
+  const byToken = (token: string) =>
+    usable(
+      db
+        .select()
+        .from(s.invitations)
+        .where(eq(s.invitations.tokenHash, d.keys.hashToken(token)))
+        .get(),
+    );
+  const gone = () => new AppError('not_found', t('This invitation was already used, taken back or has expired. Ask for a new one.'));
+
+  app.post('/api/workspaces/:workspaceId/invitations', (req: Req) => {
+    const who = auth.requireUser(req);
+    const a = parse(
+      z.object({
+        email: z.union([email, z.literal('')]).default(''),
+        grants: z
+          .array(z.object({ workspaceId: f.id, role: f.role }))
+          .min(1)
+          .max(20),
+      }),
+      req.body,
+    );
+    const ctx = ctxFor(db, who.userId, newId());
+    ctx.need(req.params.workspaceId!, 'owner');
+    for (const g of a.grants) ctx.need(g.workspaceId, 'owner');
+    const token = newToken();
+    const id = newId();
+    const emailed = !!a.email && settings.emailOn;
+    const now = Date.now();
+    db.insert(s.invitations)
+      .values({
+        id,
+        tokenHash: d.keys.hashToken(token),
+        email: a.email,
+        emailed,
+        grants: a.grants,
+        createdBy: who.userId,
+        createdAt: now,
+        expiresAt: now + LIMITS.inviteDays * DAY,
+      })
+      .run();
+    const url = settings.link(`/join#${token}`);
+    const inviter = auth.user(who.userId)!.name;
+    const list = names(a.grants);
+    const existing = a.email ? auth.byEmail(a.email) : undefined;
+    if (existing)
+      ctx.notify(
+        existing.id,
+        { type: 'invited', data: { fromName: inviter, workspace: list.map((g) => g.name).join(', '), invitationId: id } },
+        'invited',
+      );
+    if (emailed)
+      mail(
+        a.email,
+        t('{name} invited you', { name: inviter }),
+        [
+          t('{name} invited you to {places}.', { name: inviter, places: list.map((g) => `${g.name} (${roleWord(g.role)})`).join(', ') }),
+          t('The link works once, for {n} days.', { n: LIMITS.inviteDays }),
+        ],
+        { text: t('Join'), url },
+      );
+    // The link is shown once, to be shared by hand. Only a hash of it is kept.
+    return { id, link: url, token, emailed };
+  });
+  app.get('/api/workspaces/:workspaceId/invitations', (req: Req) => {
+    const who = auth.requireUser(req);
+    ctxFor(db, who.userId).need(req.params.workspaceId!, 'owner');
+    return db
+      .select()
+      .from(s.invitations)
+      .where(and(isNull(s.invitations.usedAt), isNull(s.invitations.revokedAt), gt(s.invitations.expiresAt, Date.now())))
+      .all()
+      .flatMap((i) => {
+        const g = i.grants.find((x) => x.workspaceId === req.params.workspaceId);
+        return g ? [{ id: i.id, email: i.email, role: g.role, expiresAt: i.expiresAt }] : [];
+      });
+  });
+  app.delete('/api/invitations/:id', (req: Req) => {
+    const who = auth.requireUser(req);
+    const i = db.select().from(s.invitations).where(eq(s.invitations.id, req.params.id!)).get();
+    if (!i) throw notFound();
+    // Any owner of any workspace it opens may take it back.
+    const ctx = ctxFor(db, who.userId);
+    if (!i.grants.some((g) => ctx.roleIn(g.workspaceId) === 'owner')) throw notFound();
+    db.update(s.invitations).set({ revokedAt: Date.now() }).where(eq(s.invitations.id, i.id)).run();
+    return { ok: true };
+  });
+  app.post('/api/invitations/look', (req: Req) => {
+    const { token } = parse(z.object({ token: z.string().max(100) }), req.body);
+    throttle.check('invite', '', req.ip);
+    const i = byToken(token);
+    if (!i) {
+      throttle.fail('invite', '', req.ip);
+      throw gone();
+    }
+    return {
+      email: i.email,
+      from: db.select().from(s.profiles).where(eq(s.profiles.id, i.createdBy)).get()?.name ?? t('Someone'),
+      workspaces: names(i.grants),
+      hasAccount: !!i.email && i.emailed && !!auth.byEmail(i.email),
+    };
+  });
+  const join = (i: typeof s.invitations.$inferSelect, userId: string) => {
+    const claimed = db
+      .update(s.invitations)
+      .set({ usedAt: Date.now(), usedBy: userId })
+      .where(and(eq(s.invitations.id, i.id), isNull(s.invitations.usedAt), isNull(s.invitations.revokedAt)))
+      .run();
+    if (claimed.changes !== 1) throw gone();
+    const ctx = ctxFor(db, userId, `join.${i.id}`);
+    for (const g of names(i.grants)) {
+      if (ctx.roleIn(g.workspaceId)) continue;
+      addMember(ctx, g.workspaceId, userId, g.role);
+      ctx.log(
+        {
+          workspaceId: g.workspaceId,
+          type: 'member_added',
+          data: { person: db.select().from(s.profiles).where(eq(s.profiles.id, userId)).get()?.name, role: g.role },
+        },
+        `joined.${g.workspaceId}`,
+      );
+    }
+    return names(i.grants)[0]?.workspaceId ?? null;
+  };
+  /** Someone new makes an account; someone signed in just joins. */ // ACC-1
+  app.post('/api/invitations/accept', async (req: Req, reply) => {
+    const a = parse(
+      z.object({
+        token: z.string().max(100).optional(),
+        id: f.id.optional(),
+        account: z.object({ name: personName, email, password }).optional(),
+      }),
+      req.body,
+    );
+    const who = auth.maybeUser(req);
+    if (a.id) {
+      // From the message inside the app, which only the invited account can see.
+      const user = auth.requireUser(req);
+      const i = usable(db.select().from(s.invitations).where(eq(s.invitations.id, a.id)).get());
+      if (!i || cleanEmail(i.email) !== user.email) throw gone();
+      return { workspaceId: db.transaction(() => join(i, user.userId)) };
+    }
+    const i = byToken(a.token ?? '');
+    if (!i) throw gone();
+    if (!a.account) {
+      const user = who ?? auth.requireUser(req);
+      return { workspaceId: db.transaction(() => join(i, user.userId)) };
+    }
+    const address = i.email || a.account.email;
+    await checkPassword(a.account.password, [a.account.name, address.split('@')[0]!], d.leaked);
+    let workspaceId: string | null = null;
+    // Joining is part of making the account, so one link can never make two accounts.
+    const id = await auth.createAccount({ ...a.account, email: address, emailVerified: i.emailed && !!i.email }, (userId) => {
+      workspaceId = join(i, userId);
+      return { isAdmin: false };
+    });
+    sendVerification(id);
+    return { ...(await signedIn(req, reply, id)), workspaceId };
+  });
+}

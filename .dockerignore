@@ -1,0 +1,20 @@
+**/node_modules
+**/dist
+**/.expo
+**/.data
+**/test-results
+**/playwright-report
+.git
+.claude
+.tools
+.env
+.env.*
+!.env.example
+/mockups
+/CLAUDE_CODE_PROMPT.md
+/START_HERE.md
+/WIMS requirements*
+apps/mobile/android
+apps/mobile/ios
+backups
+data

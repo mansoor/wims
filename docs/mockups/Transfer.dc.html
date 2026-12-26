@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Send to another workspace</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+body{margin:0}
+a{color:#0E5A48;text-decoration:none}a:hover{color:#0A4335}
+button,input,select{font-family:inherit}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: #F3F6F4; color: #14211C; font-family: 'Hanken Grotesk', sans-serif; font-size: 16px; display: flex; flex-direction: column">
+<div style="padding: 52px 20px 0; display: flex; flex-direction: column; gap: 18px; flex: 1; min-height: 0; box-sizing: border-box">
+<div style="display: flex; align-items: center; gap: 6px; margin-left: -12px"><a href="Main.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #14211C"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" style="flex: none"><path d="M15 5l-7 7 7 7"/></svg></a><h1 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 800; letter-spacing: -0.01em">Send to another place</h1></div>
+<div style="display: flex; align-items: center; gap: 14px"><span style="width: 60px; height: 60px; flex: none; border-radius: 10px; background: #E4ECE8; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="32.400000000000006" height="32.400000000000006" viewBox="0 0 24 24" fill="none" stroke="#0E5A48" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" style="flex: none"><path d="M12 4L2 20h20zM12 11l-4 9h8z"/></svg></span><div style="flex: 1"><div style="font-size: 19px; font-weight: 800">Camping bin</div><div style="font-size: 15px; color: #55645D">12 items inside go with it</div></div><span style="font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 700; padding: 5px 9px; border-radius: 6px; background: #14211C; color: #FFFFFF">BIN-014</span></div>
+<div style="background: #FFFFFF; border: 1px solid #D5DDD8; border-radius: 16px"><div style="display: flex; align-items: center; gap: 14px; padding: 14px 16px"><span style="width: 16px; height: 16px; border-radius: 4px; background: #0E5A48"></span><span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 14px; color: #55645D">From</span><span style="font-size: 18px; font-weight: 700">Primary house</span><span style="font-size: 14px; color: #55645D">Garage › Metal rack 1 › Shelf 2</span></span></div><div style="border-top: 1px solid #E6ECE8"></div><div style="display: flex; align-items: center; gap: 14px; padding: 14px 16px"><span style="width: 16px; height: 16px; border-radius: 4px; background: #C97A12"></span><span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 14px; color: #55645D">To</span><span style="font-size: 18px; font-weight: 700">Vacation home</span><span style="font-size: 14px; color: #55645D">Place it when it arrives</span></span><button style="min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: #E4ECE8; color: #0E5A48; font-size: 15px; font-weight: 700; cursor: pointer">Change</button></div></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px"><button onClick="{{ go0 }}" aria-pressed="{{ s0 }}" style="text-align: left; padding: 14px; min-height: 92px; border-radius: 14px; border: 2px solid {{ r0 }}; background: #FFFFFF; color: #14211C; cursor: pointer; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 16px; font-weight: 700">In transit</span><span style="font-size: 14px; line-height: 19px; color: #55645D">Someone confirms when it arrives</span></button><button onClick="{{ go1 }}" aria-pressed="{{ s1 }}" style="text-align: left; padding: 14px; min-height: 92px; border-radius: 14px; border: 2px solid {{ r1 }}; background: #FFFFFF; color: #14211C; cursor: pointer; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 16px; font-weight: 700">Already there</span><span style="font-size: 14px; line-height: 19px; color: #55645D">Moves right away</span></button></div>
+<section style="display: flex; flex-direction: column; gap: 8px"><h2 style="margin: 0; font-size: 16px; font-weight: 700">Who can see it after this</h2><p style="margin: 0; font-size: 16px; line-height: 23px"><b>Aunt Leena</b> will see these items. <b>Sam</b> won’t, because he isn’t a member of Vacation home.</p></section>
+<label style="display: flex; align-items: center; gap: 12px; min-height: 48px; font-size: 16px; font-weight: 600"><input type="checkbox" style="width: 24px; height: 24px; accent-color: #0E5A48; margin: 0">Remind me to bring it back</label>
+<div style="margin-top: auto; padding-bottom: 16px"><button style="width: 100%; min-height: 54px; border: 0; border-radius: 14px; background: #0E5A48; color: #FFFFFF; font-size: 17px; font-weight: 700; cursor: pointer">{{ cta }}</button></div>
+</div>
+<nav aria-label="Main" style="flex: none; height: 84px; box-sizing: border-box; padding: 8px 10px 20px; background: #FFFFFF; border-top: 1px solid #D5DDD8; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr))">
+<a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #55645D"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" style="flex: none"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5"/></svg>Find</a>
+<a href="Scan.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #55645D"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" style="flex: none"><path d="M4 20V9l8-6 8 6v11zM9 20v-6h6v6"/></svg>Places</a>
+<a href="BulkPhoto.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #55645D"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" style="flex: none"><path d="M4 7h4l2-3h4l2 3h4v13H4zM12 10v6M9 13h6"/></svg>Add</a>
+<a href="Loans.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #55645D"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" style="flex: none"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>Loans</a>
+<a href="Transfer.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 700; color: #0E5A48"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" style="flex: none"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>More</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { mode: 0 }; }
+renderVals() {
+const n = this.state.mode; const o = { cta: n ? 'Move 12 items now' : 'Send 12 items' }; [0,1].forEach((i) => { o['s'+i] = n === i; o['r'+i] = n === i ? '#0E5A48' : '#D5DDD8'; o['go'+i] = () => this.setState({ mode: i }); }); return o;
+}
+}
+</script>
+</body>
+</html>

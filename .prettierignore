@@ -1,0 +1,16 @@
+pnpm-lock.yaml
+docs/mockups
+docs/requirements
+docs/TRACEABILITY.md
+apps/server/migrations/meta
+dist
+apps/mobile/ios
+apps/mobile/android
+apps/mobile/.expo
+apps/mobile/expo-env.d.ts
+.tools
+.claude
+CLAUDE_CODE_PROMPT.md
+START_HERE.md
+WIMS requirements*
+/mockups

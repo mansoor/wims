@@ -1,0 +1,38 @@
+{
+  "name": "wims",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.31.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "check": "pnpm types && pnpm lint && pnpm format:check",
+    "types": "pnpm -r --parallel types",
+    "lint": "eslint .",
+    "format": "prettier --write . --log-level warn",
+    "format:check": "prettier --check . --log-level warn",
+    "test": "pnpm -r --workspace-concurrency=1 test",
+    "test:docker": "node scripts/docker.mjs test",
+    "dev": "node scripts/docker.mjs dev",
+    "dev:stop": "node scripts/docker.mjs stop",
+    "sample": "node scripts/docker.mjs sample",
+    "backup": "node scripts/docker.mjs backup",
+    "restore": "node scripts/docker.mjs restore",
+    "trace": "node scripts/trace.mjs",
+    "secrets": "node scripts/secrets.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.1",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "vitest": "5.1.2",
+    "vite": "8.4.6"
+  }
+}

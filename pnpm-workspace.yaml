@@ -1,0 +1,14 @@
+packages:
+  - packages/*
+  - apps/*
+  - e2e
+nodeLinker: hoisted
+savePrefix: ''
+minimumReleaseAge: 1440
+autoInstallPeers: false
+strictPeerDependencies: false
+# These packages ship ready-made binaries, so their install scripts are not needed.
+allowBuilds:
+  '@parcel/watcher': false
+  esbuild: false
+  expo-sqlite: false

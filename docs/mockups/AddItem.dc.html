@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add an item</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+body{margin:0}
+a{color:#0E5A48;text-decoration:none}a:hover{color:#0A4335}
+button,input,select{font-family:inherit}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: #F3F6F4; color: #14211C; font-family: 'Hanken Grotesk', sans-serif; font-size: 16px; display: flex; flex-direction: column">
+<div style="padding: 52px 20px 28px; display: flex; flex-direction: column; gap: 16px; flex: 1; min-height: 0; box-sizing: border-box">
+<div style="display: flex; align-items: center; gap: 6px; margin-left: -12px"><a href="BulkPhoto.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #14211C"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" style="flex: none"><path d="M15 5l-7 7 7 7"/></svg></a><h1 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 800; letter-spacing: -0.01em">New item</h1></div>
+<div style="position: relative; height: 160px; flex: none; border-radius: 18px; overflow: hidden"><svg role="img" aria-label="Photo of a headlamp on a workbench" viewBox="0 0 350 190" preserveAspectRatio="xMidYMid slice" style="width: 100%; height: 100%; display: block"><rect width="350" height="190" fill="#C9D5CF"/><rect y="130" width="350" height="60" fill="#B99B78"/><path d="M80 82c40-38 150-38 190 0v24c-44-24-146-24-190 0z" fill="#D08A3C"/><rect x="134" y="72" width="82" height="62" rx="12" fill="#26332D"/><circle cx="175" cy="103" r="21" fill="#F6F8F7"/><circle cx="175" cy="103" r="12" fill="#FFE9A8"/></svg><button style="position: absolute; right: 10px; bottom: 10px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: #FFFFFF; color: #14211C; font-size: 15px; font-weight: 700; cursor: pointer">Retake</button></div>
+<p style="margin: 0; font-size: 15px; color: #55645D">Suggested from your photo. Please check it.</p>
+<div style="display: flex"><label style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; font-size: 14px; font-weight: 600; color: #55645D">Name<input value="Headlamp, orange strap" style="height: 48px; box-sizing: border-box; width: 100%; padding: 0 14px; border: 1px solid #9AA9A1; border-radius: 12px; background: #FFFFFF; color: #14211C; font-size: 17px; font-weight: 600"></label></div>
+<div style="display: flex; gap: 12px"><label style="flex: 2; min-width: 0; display: flex; flex-direction: column; gap: 5px; font-size: 14px; font-weight: 600; color: #55645D">Category<input value="Camping" style="height: 48px; box-sizing: border-box; width: 100%; padding: 0 14px; border: 1px solid #9AA9A1; border-radius: 12px; background: #FFFFFF; color: #14211C; font-size: 17px; font-weight: 600"></label><label style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; font-size: 14px; font-weight: 600; color: #55645D">Quantity<input value="1" style="height: 48px; box-sizing: border-box; width: 100%; padding: 0 14px; border: 1px solid #9AA9A1; border-radius: 12px; background: #FFFFFF; color: #14211C; font-size: 17px; font-weight: 600"></label></div>
+<fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px"><legend style="font-size: 16px; font-weight: 700; padding: 0 0 8px">Where does it go?</legend><div style="background: #FFFFFF; border: 1px solid #D5DDD8; border-radius: 16px; overflow: hidden"><label style="display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 0 14px; border-bottom: 1px solid #E6ECE8; cursor: pointer"><input type="radio" name="place" checked style="width: 22px; height: 22px; accent-color: #0E5A48; margin: 0"><span style="display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 700">Camping bin</span><span style="font-size: 14px; color: #55645D">Garage › Metal rack 1 › Shelf 2</span></span></label><label style="display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 0 14px; border-bottom: 1px solid #E6ECE8; cursor: pointer"><input type="radio" name="place"  style="width: 22px; height: 22px; accent-color: #0E5A48; margin: 0"><span style="display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 700">Hall drawer 1</span><span style="font-size: 14px; color: #55645D">Entry hall › White dresser 1</span></span></label><button style="width: 100%; min-height: 52px; border: 0; background: transparent; color: #0E5A48; font-size: 16px; font-weight: 700; cursor: pointer">Choose another place or scan a label</button></div></fieldset>
+<div style="margin-top: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px"><button style="min-height: 52px; padding: 0 16px; box-sizing: border-box; border-radius: 14px; background: #FFFFFF; color: #0E5A48; border: 2px solid #0E5A48; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; padding: 0 6px">Save, add next</button><button style="min-height: 52px; padding: 0 16px; box-sizing: border-box; border-radius: 14px; background: #0E5A48; color: #FFFFFF; border: 2px solid #0E5A48; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; ">Save item</button></div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = {}; }
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

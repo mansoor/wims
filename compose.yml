@@ -1,0 +1,24 @@
+# For real use: docker compose up -d
+name: wims
+services:
+  server:
+    container_name: wims
+    image: ghcr.io/mansoor/wims:${WIMS_VERSION:-latest}
+    restart: unless-stopped
+    ports:
+      - '${WIMS_BIND:-0.0.0.0}:${WIMS_HOST_PORT:-7430}:7430'
+    environment:
+      WIMS_HOME_ADDRESS: ${WIMS_HOME_ADDRESS:-}
+      WIMS_PUBLIC_ADDRESS: ${WIMS_PUBLIC_ADDRESS:-}
+      WIMS_CHECK_LEAKED_PASSWORDS: ${WIMS_CHECK_LEAKED_PASSWORDS:-1}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - data:/data
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+volumes:
+  data:
+    name: wims-data

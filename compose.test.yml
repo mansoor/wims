@@ -1,0 +1,55 @@
+# A clean, throwaway test run: pnpm test:docker. Nothing here is kept.
+name: wims-test
+x-test: &test
+  image: wims-test-all
+  init: true
+  profiles: [run]
+  environment: &env
+    CI: '1'
+    WIMS_CHECK_LEAKED_PASSWORDS: '0'
+services:
+  server:
+    image: wims-test-server
+    build: { context: ., target: server }
+    init: true
+    read_only: true
+    tmpfs: ['/tmp', '/data:uid=1000,gid=1000']
+    environment:
+      WIMS_ALLOW_FAKE_AI: '1'
+      WIMS_CHECK_LEAKED_PASSWORDS: '0'
+      WIMS_LOG_LEVEL: warn
+  mail:
+    image: axllent/mailpit:v1.35.1
+  checks:
+    <<: *test
+    build: { context: ., target: test }
+    command: pnpm check
+  core:
+    <<: *test
+    command: pnpm --filter @wims/core test
+  api:
+    <<: *test
+    command: pnpm --filter @wims/server test
+  web:
+    <<: *test
+    command: pnpm --filter @wims/web test
+  mobile:
+    <<: *test
+    command: pnpm --filter @wims/mobile test
+  e2e:
+    <<: *test
+    shm_size: 1gb
+    depends_on:
+      server: { condition: service_healthy }
+      mail: { condition: service_started }
+    environment:
+      <<: *env
+      WIMS_URL: http://server:7430
+      WIMS_MAIL: http://mail:8025
+    command: pnpm --filter @wims/e2e e2e
+    volumes:
+      - ./e2e/test-results:/app/e2e/test-results
+      - ./docs/screenshots:/app/docs/screenshots
+networks:
+  default:
+    name: wims-test
