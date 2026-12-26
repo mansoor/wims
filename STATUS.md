@@ -122,6 +122,7 @@ The development app runs on the build computer with sample data: <http://localho
 
 ## Log (newest first, one line per finished task)
 
+- 2026-12-26: The Enter key on the phone's sign-in sends exactly what was typed; on a slow phone the last letters could be missing.
 - 2026-12-26: `pnpm dev` showed an empty page, because the web container could not write its cache; fixed. The drawn sample photos have readable labels again.
 - 2026-12-26: README and guides, release and TestFlight workflows, signing key, version 1.0.0. The HTTPS add-on got a certificate from Let's Encrypt's own test server; every command in the backup guide was run.
 - 2026-12-26: Final pictures of every screen in `docs/screenshots`, compared with the mockups.

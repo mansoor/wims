@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 import { asAddresses, readInvite } from '../src/screens/start';
 import { labelPlace } from '../src/scanner';
 import { newPhone, press, server, signedIn, type } from './app';
@@ -32,6 +32,16 @@ it('NET-4 sends the password only to the same server as before', async () => {
   await press('Sign in');
   expect(await screen.findByText(/leads to a different server/)).toBeTruthy();
   expect(server.sent.some((s) => s.path === '/auth/sign-in')).toBe(false);
+});
+it('ACC-1 the Enter key sends all that was typed, also when the phone is slow', async () => {
+  await newPhone();
+  await type('Server address', 'home.example.test');
+  await press('Connect');
+  await type('Email', 'maya@example.com');
+  // The screen is still behind the keyboard by a few letters.
+  await type('Password', 'right pass');
+  await fireEvent(screen.getByLabelText('Password'), 'submitEditing', { nativeEvent: { text: 'right password' } });
+  expect(await screen.findByRole('button', { name: 'Switch workspace. Now in Primary house' })).toBeTruthy();
 });
 it('signs in and shows this person’s things', async () => {
   await signedIn();

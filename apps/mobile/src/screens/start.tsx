@@ -118,7 +118,7 @@ function AskServer({ go }: Go) {
         keyboardType="url"
         autoCapitalize="none"
         autoCorrect={false}
-        onSubmitEditing={() => use(asAddresses(f.values.address))}
+        onSubmitEditing={(e) => use(asAddresses(e.nativeEvent.text))}
         {...f.bind('address')}
       />
       <ErrorNote error={act.error} />
@@ -267,13 +267,19 @@ export const passwordProps = {
 function SignInForm({ server, email, then }: { server: Server; email: string; then: (r: Entered) => Promise<unknown> }) {
   const f = useForm({ email, password: '' });
   const act = useAction();
-  const go = () => void act.run(async () => then(await send<Entered>(server, 'POST', '/auth/sign-in', f.values)));
+  const go = (typed = f.values) => void act.run(async () => then(await send<Entered>(server, 'POST', '/auth/sign-in', typed)));
   return (
     <>
       <Field label={t('Email')} {...emailProps} {...f.bind('email')} />
-      <Field label={t('Password')} {...passwordProps} onSubmitEditing={go} {...f.bind('password')} />
+      <Field
+        label={t('Password')}
+        {...passwordProps}
+        // On a slow phone the last letters may not be in f.values yet.
+        onSubmitEditing={(e) => go({ ...f.values, password: e.nativeEvent.text })}
+        {...f.bind('password')}
+      />
       <ErrorNote error={act.error} />
-      <Btn testID="sign-in" kind="primary" busy={act.busy} onPress={go}>
+      <Btn testID="sign-in" kind="primary" busy={act.busy} onPress={() => go()}>
         {t('Sign in')}
       </Btn>
     </>
