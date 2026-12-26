@@ -13,11 +13,13 @@ FROM base AS deps
 RUN --mount=type=cache,id=wims-pnpm,target=/pnpm/store pnpm install --frozen-lockfile --store-dir /pnpm/store --filter wims --filter @wims/server... --filter @wims/web...
 
 FROM deps AS dev
+# A font for the labels on the drawn sample photos.
+RUN apt-get update && apt-get install -y --no-install-recommends fontconfig-config fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
 COPY tsconfig.base.json ./
 COPY packages/core packages/core
 COPY apps/server apps/server
 COPY apps/web apps/web
-RUN mkdir -p /data && chown node:node /data /app /app/apps/web
+RUN mkdir -p /data apps/web/node_modules/.vite && chown node:node /data /app /app/apps/web apps/web/node_modules/.vite
 USER node
 
 FROM deps AS build

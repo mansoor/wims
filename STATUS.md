@@ -97,6 +97,10 @@ Updated: 2026-12-26 | Stage: 6 of 7 | Next action: get the iPhone simulator job 
 | 58  | 2026-12-26 | Server image on the release                                         | As files too, beside the image store                                                                                                                   | Works even if the image store is closed or not reachable                                                                          | Drop the step in `release.yml`                         |
 | 59  | 2026-12-26 | A trial release first                                               | `v1.0.0-rc.1`, marked as a trial                                                                                                                       | Finds mistakes in the release steps before the real one                                                                           | Delete the trial release on GitHub                     |
 
+## The running app
+
+The development app runs on the build computer with sample data: <http://localhost:7431>. Sign in as `maya@example.com` (admin); Sam, Priya and Kid have the same kind of address. The password is `WIMS_SAMPLE_PASSWORD` in the file `.env` there, which is not in the repository. Test mail: <http://localhost:7433>. Stop with `pnpm dev:stop`, start with `pnpm dev`.
+
 ## Needs the owner
 
 | Item                                        | Why                                                                                                                                  | Exact steps                                                                                                                                | What works without it                    |
@@ -104,7 +108,7 @@ Updated: 2026-12-26 | Stage: 6 of 7 | Next action: get the iPhone simulator job 
 | Copy the Android signing key somewhere safe | Without the same key, phones can't install later versions over this one                                                              | Copy the folder `.wims-signing` from your home folder to a password manager or a USB stick kept elsewhere. Never put it online unprotected | Everything, until this computer is lost  |
 | iPhone app                                  | Apple needs a paid membership (99 US dollars a year)                                                                                 | `docs/IPHONE.md`, steps 1 to 6                                                                                                             | The web app in Safari on the iPhone      |
 | Set up the real server                      | Only you can choose the computer, name and network                                                                                   | `docs/SETUP.md`. Make the admin account before opening it to the internet                                                                  | The development copy on this computer    |
-| Try it on real phones                       | Recording a room, the app lock, the family sign-in, notifications and the camera were only tested with stand-ins or simulated phones | Install the app, scan one room, turn on the app lock under More, lend something due tomorrow, and scan a printed label                     | Everything else is tested                |
+| Try it on real phones                       | Recording a room, the app lock, the family sign-in, notifications and the camera were only tested with stand-ins or simulated phones | Install the app, scan one room, turn on the app lock under Your account, lend something due tomorrow, and scan a printed label             | Everything else is tested                |
 | AI key, if wanted                           | AI services cost money, so none was ever called                                                                                      | Server settings, AI for photos: choose one, enter your key, press Test                                                                     | Drawing boxes and typing names by hand   |
 | Private problem reports, if wanted          | It is a setting of the repository, left as it was                                                                                    | On GitHub: Settings, Advanced Security, Private vulnerability reporting, Enable                                                            | People can open an issue without details |
 
@@ -118,6 +122,7 @@ Updated: 2026-12-26 | Stage: 6 of 7 | Next action: get the iPhone simulator job 
 
 ## Log (newest first, one line per finished task)
 
+- 2026-12-26: `pnpm dev` showed an empty page, because the web container could not write its cache; fixed. The drawn sample photos have readable labels again.
 - 2026-12-26: README and guides, release and TestFlight workflows, signing key, version 1.0.0. The HTTPS add-on got a certificate from Let's Encrypt's own test server; every command in the backup guide was run.
 - 2026-12-26: Final pictures of every screen in `docs/screenshots`, compared with the mockups.
 - 2026-12-26: History of a place on the web and the phone (it was missing in both, although AUD-6 was listed as tested through the server), and a label to show or print on the phone.
