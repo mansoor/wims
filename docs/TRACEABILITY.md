@@ -2,7 +2,7 @@
 
 Built by `pnpm trace` from requirement IDs in the plan, code comments and test titles. Do not edit by hand. CI runs every test listed here, so "Tested" means the test exists and passes on the main branch.
 
-Must: 74 of 123 tested. Should: 10 of 22 tested. Acceptance tests: 16 of 24 automated.
+Must: 77 of 123 tested. Should: 10 of 22 tested. Acceptance tests: 17 of 24 automated.
 
 ## Acceptance tests
 
@@ -18,17 +18,17 @@ Must: 74 of 123 tested. Should: 10 of 22 tested. Acceptance tests: 16 of 24 auto
 | AT-8 | Borrow | `core/test/flows.test.ts` |
 | AT-9 | Forgot password | `server/test/accounts.test.ts` |
 | AT-10 | Change password | `server/test/accounts.test.ts` |
-| AT-11 | Offline | `core/test/flows.test.ts` |
+| AT-11 | Offline | `server/test/sync.test.ts`, `core/test/flows.test.ts` |
 | AT-12 | Fresh install | `server/test/accounts.test.ts` |
 | AT-13 | Change AI provider | To do |
 | AT-14 | No AI | To do |
 | AT-15 | No email | `server/test/accounts.test.ts` |
-| AT-16 | Restore | To do |
+| AT-16 | Restore | `server/test/backup.test.ts`, `server/test/cli.test.ts` |
 | AT-17 | Missing item | `core/test/flows.test.ts` |
 | AT-18 | In use | `core/test/flows.test.ts` |
 | AT-19 | Home and away | `core/test/rules.test.ts` |
 | AT-20 | Change address | `server/test/routes.test.ts` |
-| AT-21 | Web and phone together | `core/test/flows.test.ts` |
+| AT-21 | Web and phone together | `server/test/sync.test.ts`, `core/test/flows.test.ts` |
 | AT-22 | Bulk transfer | To do |
 | AT-23 | Whole shelf | To do |
 | AT-24 | Missed item | To do |
@@ -42,7 +42,7 @@ Must: 74 of 123 tested. Should: 10 of 22 tested. Acceptance tests: 16 of 24 auto
 | SRV-3 | Must | 2 | On first launch, the phone app asks for a server address or scans a QR code that contains the home and public addresses. | `core/src/identity.ts` | `server/test/routes.test.ts` | Tested |
 | SRV-4 | Must | 2 | Accounts are by invitation only. The server admin can open sign-up if wanted. | `server/src/routes-auth.ts` | `server/test/accounts.test.ts` | Tested |
 | SRV-5 | Must | 2 | Email is optional and uses any standard mail (SMTP) account. | `server/src/mail.ts` |  | To do |
-| SRV-6 | Must | 2 | One command backs up the database and photos, and one restores them. | `server/src/backup.ts`, `server/src/routes-admin.ts` |  | To do |
+| SRV-6 | Must | 2 | One command backs up the database and photos, and one restores them. | `server/src/backup.ts`, `server/src/routes-admin.ts` | `server/test/backup.test.ts`, `server/test/cli.test.ts`, `server/test/photos.test.ts` | Tested |
 | SRV-7 | Must | 1 | Updates change the database automatically. The app says clearly when the app and server versions do not match. | `server/src/auth.ts`, `core/src/config.ts` | `server/test/accounts.test.ts`, `server/test/health.test.ts` | Tested |
 | SRV-8 | Must | 1 | WIMS sends no usage data to its developers. | `server/src/auth.ts` |  | To do |
 | SRV-9 | Should | 5 | Ready-made server images cover Intel/AMD and ARM machines, including a Raspberry Pi. |  |  | To do |
@@ -54,7 +54,7 @@ Must: 74 of 123 tested. Should: 10 of 22 tested. Acceptance tests: 16 of 24 auto
 | NET-5 | Must | 2 | Both addresses use HTTPS. The setup guide shows how to get a certificate for a home-only address. | `core/src/identity.ts` | `core/test/rules.test.ts` | Tested |
 | NET-6 | Must | 2 | Invitation and password reset links use the public address if there is one, otherwise the home address. | `server/src/settings.ts` | `server/test/accounts.test.ts` | Tested |
 | NET-7 | Must | 2 | QR labels on bins hold only a permanent ID, so they still work after an address or app name change. |  | `server/test/routes.test.ts` | Tested |
-| NET-8 | Must | 2 | If only a home address is set, the app works offline when away and syncs on return. | `server/src/routes-core.ts` | `core/test/flows.test.ts` | Tested |
+| NET-8 | Must | 2 | If only a home address is set, the app works offline when away and syncs on return. | `server/src/routes-core.ts`, `core/src/phone.ts` | `server/test/sync.test.ts`, `core/test/flows.test.ts` | Tested |
 | NET-9 | Must | 2 | The app explains why it needs iPhone’s local network permission, and says how to turn it on if refused. |  |  | To do |
 | AI-1 | Must | 4 | The server admin chooses the provider: Anthropic, Google, OpenAI, any OpenAI-compatible address, or none. |  |  | To do |
 | AI-2 | Must | 4 | The admin sets the model name, key and, where needed, the address. Changing them needs no app update. | `server/src/settings.ts` |  | To do |
@@ -106,8 +106,8 @@ Must: 74 of 123 tested. Should: 10 of 22 tested. Acceptance tests: 16 of 24 auto
 | ITM-2 | Must | 2 | The user can edit every suggestion before saving, or skip AI and type the details. |  |  | To do |
 | ITM-3 | Must | 2 | The user chooses the place from recent places, search, the photo map, or a QR scan. | `core/src/queries.ts` |  | To do |
 | ITM-4 | Must | 4 | One photo of a rack, shelf or drawer can add many items at once, after a review. Details are under “Adding many items from one photo”. |  |  | To do |
-| ITM-5 | Must | 2 | Batch mode keeps the place fixed while the user photographs one item after another. |  | `server/test/routes.test.ts` | Tested |
-| ITM-6 | Must | 2 | An item stores name, photos (up to 10), category, tags, quantity, notes, and optional serial number, purchase date and value. | `core/src/commands-places.ts`, `core/src/config.ts` |  | To do |
+| ITM-5 | Must | 2 | Batch mode keeps the place fixed while the user photographs one item after another. |  | `server/test/photos.test.ts`, `server/test/routes.test.ts` | Tested |
+| ITM-6 | Must | 2 | An item stores name, photos (up to 10), category, tags, quantity, notes, and optional serial number, purchase date and value. | `core/src/commands-places.ts`, `core/src/config.ts` | `server/test/sync.test.ts` | Tested |
 | ITM-7 | Must | 2 | An item can be saved without a place and appears in “Unsorted” until placed. |  | `core/test/flows.test.ts` | Tested |
 | ITM-8 | Should | 5 | The app warns when a new item looks like an existing one in the workspace. | `core/src/queries.ts`, `core/src/words.ts` | `core/test/rules.test.ts` | Tested |
 | ITM-9 | Must | 2 | Deleted items can be restored for 30 days. | `server/src/maintenance.ts`, `core/src/config.ts` | `core/test/flows.test.ts` | Tested |
@@ -124,7 +124,7 @@ Must: 74 of 123 tested. Should: 10 of 22 tested. Acceptance tests: 16 of 24 auto
 | BLK-10 | Must | 4 | One button adds every ticked item and shows the count, such as “Add 6 items”. Each item keeps its own crop of the photo as its picture. | `server/src/photos.ts`, `core/src/commands-scans.ts` | `core/test/flows.test.ts` | Tested |
 | BLK-11 | Must | 4 | For a possible duplicate, the user can skip it, add to the existing quantity, or add it as a new item. | `core/src/commands-scans.ts` | `core/test/flows.test.ts` | Tested |
 | BLK-12 | Must | 4 | The same item seen in overlapping photos is suggested only once. | `core/src/suggestions.ts` | `core/test/rules.test.ts` | Tested |
-| BLK-13 | Must | 4 | An unfinished review is saved as a draft. Photos taken offline wait and are identified once the phone reconnects. | `core/src/commands-scans.ts` |  | To do |
+| BLK-13 | Must | 4 | An unfinished review is saved as a draft. Photos taken offline wait and are identified once the phone reconnects. | `core/src/commands-scans.ts`, `core/src/phone.ts` | `server/test/sync.test.ts` | Tested |
 | BLK-14 | Must | 4 | With AI off, the user draws around items on the same photo and types their names. | `core/src/suggestions.ts` |  | To do |
 | BLK-15 | Should | 5 | The user can undo the whole group just after adding it. | `core/src/commands-scans.ts` | `core/test/access.test.ts`, `core/test/flows.test.ts` | Tested |
 | BLK-16 | Should | 5 | A closed box or bin is suggested as a container, with an offer to photograph what is inside. | `core/src/commands-scans.ts` | `core/test/flows.test.ts` | Tested |
@@ -144,11 +144,11 @@ Must: 74 of 123 tested. Should: 10 of 22 tested. Acceptance tests: 16 of 24 auto
 | AUD-4 | Must | 3 | After viewing directions, the user can tap “Found it”, “Took it” or “Not here”. “Took it” marks the item as in use by that person until they tap “Put back”. | `core/src/commands-items.ts` | `core/test/flows.test.ts` | Tested |
 | AUD-5 | Must | 3 | Search results show “In use by Sam since Tuesday” before anyone goes to look. | `core/src/status.ts` | `core/test/flows.test.ts`, `core/test/rules.test.ts` | Tested |
 | AUD-6 | Must | 3 | Each item has a history of lookups, finds, moves, loans and “Not here” reports, newest first. Containers show the same history for the whole bin. | `core/src/queries.ts` | `core/test/flows.test.ts` | Tested |
-| AUD-7 | Must | 3 | Owners and members can see the history. Viewers cannot, but their own lookups are recorded. | `core/src/queries.ts`, `core/src/sync.ts` | `core/test/flows.test.ts` | Tested |
+| AUD-7 | Must | 3 | Owners and members can see the history. Viewers cannot, but their own lookups are recorded. | `core/src/queries.ts`, `core/src/sync.ts` | `server/test/sync.test.ts`, `core/test/flows.test.ts` | Tested |
 | AUD-8 | Must | 3 | History entries cannot be edited. They are kept for 12 months by default, and the server admin can change the period. | `server/src/maintenance.ts`, `server/src/settings.ts`, `core/src/ddl.ts` +1 | `core/test/flows.test.ts` | Tested |
-| AUD-9 | Must | 3 | Lookups made offline keep their original time and sync later. The app says if its history may be out of date. | `server/src/routes-core.ts` | `core/test/flows.test.ts` | Tested |
-| AUD-10 | Should | 5 | From the missing-item screen, the user can ask the last person “Do you have this?” The question appears in their app, with Yes and No replies. | `core/src/commands-items.ts` | `core/test/flows.test.ts` | Tested |
-| AUD-11 | Should | 5 | When a missing item is found, everyone who reported it missing is told where it is. | `core/src/commands-items.ts` | `core/test/flows.test.ts` | Tested |
+| AUD-9 | Must | 3 | Lookups made offline keep their original time and sync later. The app says if its history may be out of date. | `server/src/routes-core.ts` | `server/test/sync.test.ts`, `core/test/flows.test.ts` | Tested |
+| AUD-10 | Should | 5 | From the missing-item screen, the user can ask the last person “Do you have this?” The question appears in their app, with Yes and No replies. | `core/src/commands-items.ts`, `core/src/notice-text.ts` | `core/test/flows.test.ts` | Tested |
+| AUD-11 | Should | 5 | When a missing item is found, everyone who reported it missing is told where it is. | `core/src/commands-items.ts`, `core/src/notice-text.ts` | `core/test/flows.test.ts` | Tested |
 | LON-1 | Must | 3 | A user can mark an item as lent, recording the borrower, date, quantity, optional due date, condition photo and note. |  | `core/test/flows.test.ts` | Tested |
 | LON-2 | Must | 3 | A user can add a borrowed item, recording the lender, date, optional due date, condition photo and where it is stored. |  | `core/test/flows.test.ts` | Tested |
 | LON-3 | Must | 3 | People are saved once per workspace with a name and optional phone and email, then reused. Phone contacts are read only if the user picks one. | `core/src/commands-loans.ts` |  | To do |
@@ -164,23 +164,23 @@ Must: 74 of 123 tested. Should: 10 of 22 tested. Acceptance tests: 16 of 24 auto
 | ACC-2 | Must | 2 | Passwords have at least 12 characters and are checked against known leaked passwords. | `server/src/passwords.ts`, `core/src/config.ts` | `server/test/accounts.test.ts` | Tested |
 | ACC-3 | Must | 2 | Change password (signed in): the user enters the current and new password. All other devices are signed out. | `server/src/routes-auth.ts` | `server/test/accounts.test.ts` | Tested |
 | ACC-4 | Must | 2 | Reset password while signed in: a user who has forgotten the current password can request a reset link from Settings, or a one-time code from the server admin if email is not set up. | `server/src/routes-auth.ts` | `server/test/accounts.test.ts` | Tested |
-| ACC-5 | Must | 2 | Forgot password (signed out): the user enters an email and receives a reset link. The screen shows the same message whether or not the account exists. Without email, the server admin issues a one-time code. A locked-out admin resets the password with a command on the server. | `server/src/auth.ts`, `server/src/routes-admin.ts`, `server/src/routes-auth.ts` | `server/test/accounts.test.ts` | Tested |
+| ACC-5 | Must | 2 | Forgot password (signed out): the user enters an email and receives a reset link. The screen shows the same message whether or not the account exists. Without email, the server admin issues a one-time code. A locked-out admin resets the password with a command on the server. | `server/src/auth.ts`, `server/src/cli.ts`, `server/src/routes-admin.ts` +1 | `server/test/accounts.test.ts`, `server/test/cli.test.ts` | Tested |
 | ACC-6 | Must | 2 | Reset links and codes work once and expire after 30 minutes. A completed reset signs out every device. | `server/src/auth.ts`, `server/src/routes-auth.ts`, `core/src/config.ts` | `server/test/accounts.test.ts` | Tested |
-| ACC-7 | Must | 2 | The app tells the user about any password or email change, and also by email if it is set up. | `server/src/routes-auth.ts` | `server/test/accounts.test.ts` | Tested |
+| ACC-7 | Must | 2 | The app tells the user about any password or email change, and also by email if it is set up. | `server/src/routes-auth.ts`, `core/src/notice-text.ts` | `server/test/accounts.test.ts` | Tested |
 | ACC-8 | Must | 2 | Repeated failed sign-ins and reset requests are slowed by account and by network address. | `server/src/throttle.ts` | `server/test/accounts.test.ts` | Tested |
 | ACC-9 | Should | 5 | The user can see signed-in devices and sign out any of them. | `server/src/routes-auth.ts` | `server/test/accounts.test.ts` | Tested |
 | ACC-10 | Must | 2 | The user can delete the account in the app. A sole owner must first hand over or delete each workspace. | `server/src/routes-auth.ts` | `server/test/accounts.test.ts` | Tested |
 | ACC-11 | Should | 5 | The user can sign in through the family’s own OpenID Connect sign-in server. |  |  | To do |
 | ACC-12 | Should | 5 | The app can be locked with Face ID or fingerprint. |  |  | To do |
 | MEM-1 | Must | 2 | An owner can invite people to one or more workspaces by email or share link, with a role for each. Invitations expire after 7 days. | `server/src/routes-auth.ts`, `core/src/config.ts` | `server/test/accounts.test.ts` | Tested |
-| MEM-2 | Must | 2 | An owner can change roles and remove members. Removal takes effect on the member’s next connection and clears that workspace from their phone. | `core/src/commands-workspaces.ts`, `core/src/sync.ts` | `server/test/accounts.test.ts`, `core/test/flows.test.ts` | Tested |
+| MEM-2 | Must | 2 | An owner can change roles and remove members. Removal takes effect on the member’s next connection and clears that workspace from their phone. | `core/src/commands-workspaces.ts`, `core/src/sync.ts` | `server/test/accounts.test.ts`, `server/test/sync.test.ts`, `core/test/flows.test.ts` | Tested |
 | MEM-3 | Must | 2 | Every workspace always has at least one owner. | `core/src/commands-workspaces.ts` | `core/test/flows.test.ts` | Tested |
 | MEM-4 | Must | 2 | An activity list shows who added, moved, lent or deleted what. | `core/src/history-text.ts`, `core/src/queries.ts` |  | To do |
-| MEM-5 | Must | 2 | Loan reminders are scheduled on each phone, so they need no push service. Invitations and arriving transfers appear inside the app. Each type can be turned off. | `core/src/engine.ts`, `core/src/reminders.ts` | `server/test/accounts.test.ts` | Tested |
+| MEM-5 | Must | 2 | Loan reminders are scheduled on each phone, so they need no push service. Invitations and arriving transfers appear inside the app. Each type can be turned off. | `core/src/engine.ts`, `core/src/notice-text.ts`, `core/src/reminders.ts` | `server/test/accounts.test.ts` | Tested |
 | WEB-1 | Must | 2 | Members sign in at the server’s address with the same account and roles as on the phone. | `server/src/routes-auth.ts` |  | To do |
 | WEB-2 | Must | 2 | The web app covers workspaces, search, directions, places, items, loans, transfers, item history and account settings. |  |  | To do |
 | WEB-3 | Must | 3 | Users can select many items in a table to move, tag or transfer them together. |  |  | To do |
-| WEB-4 | Must | 2 | The server admin manages addresses, AI, email, accounts and backups from the web app. | `server/src/auth.ts`, `server/src/routes-admin.ts` | `server/test/routes.test.ts` | Tested |
+| WEB-4 | Must | 2 | The server admin manages addresses, AI, email, accounts and backups from the web app. | `server/src/auth.ts`, `server/src/routes-admin.ts` | `server/test/backup.test.ts`, `server/test/routes.test.ts` | Tested |
 | WEB-5 | Must | 4 | Room scanning stays on the phone. The web app can review and correct scan results. |  |  | To do |
 | WEB-6 | Must | 4 | Users can add items in the web app by uploading photos, with the same AI suggestions and review screen, including many items from one photo. |  |  | To do |
 | WEB-7 | Must | 2 | The web app needs a connection to the server; offline use is for phones only. |  |  | To do |

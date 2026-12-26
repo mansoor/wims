@@ -8,7 +8,8 @@ permissions:
   contents: read
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Every commit on main is checked to the end.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 env:
   EXPO_NO_TELEMETRY: 1
 jobs:

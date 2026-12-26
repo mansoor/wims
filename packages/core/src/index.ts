@@ -27,3 +27,5 @@ export { searchIds } from './search';
 export * as fields from './fields';
 export * as schema from './schema';
 export type * from './schema';
+export * from './icons';
+export * from './notice-text';
