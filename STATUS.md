@@ -1,15 +1,15 @@
 # WIMS status
 
-Updated: 2026-12-26 | Stage: 2 to 4 of 7 | Next action: get CI green with the Android emulator and iPhone simulator jobs, tag `stage-2` and `stage-3`, then the phone side of tasks 4.3 to 4.5
+Updated: 2026-12-26 | Stage: 2 to 4 of 7 | Next action: get the Android emulator and iPhone simulator jobs green, tag `stage-2`, `stage-3` and `stage-4`, then stage 5
 
 ## Stages
 
 | Stage                                 | State       | Progress                                                     | Evidence                                                                |
 | ------------------------------------- | ----------- | ------------------------------------------------------------ | ----------------------------------------------------------------------- |
 | 1 Documents and foundation            | Done        | All tasks                                                    | Tag `stage-1`, CI run 51925610755 (all jobs, with the Android test app) |
-| 2 Accounts, workspaces, places, items | In progress | Server, web app and phone screens done; waiting for green CI | Server 57, phone 16, browser 27 tests                                   |
+| 2 Accounts, workspaces, places, items | In progress | Server, web app and phone screens done; waiting for green CI | Core 135, server 81, phone 20, browser 39                               |
 | 3 Finding, history, moves, loans      | In progress | Rules, sync, server, web and phone screens done; same CI run | Same runs                                                               |
-| 4 AI and photos                       | In progress | Server and web app done; phone screens missing               |                                                                         |
+| 4 AI and photos                       | In progress | Server, web app and phone screens done; same run             |                                                                         |
 | 5 "Should" requirements               | Not started |                                                              |                                                                         |
 | 6 Quality                             | Not started |                                                              |                                                                         |
 | 7 Release                             | Not started |                                                              |                                                                         |
@@ -28,9 +28,9 @@ Updated: 2026-12-26 | Stage: 2 to 4 of 7 | Next action: get CI green with the An
 - [x] 2.10 Phone screens
 - [x] 4.1 AI services, settings and test
 - [x] 4.2 Jobs, answers checked, duplicates
-- [ ] 4.3 Whole shelf: web done, phone missing
-- [ ] 4.4 One item from a photo: web done, phone missing
-- [ ] 4.5 Room scan on the phone
+- [x] 4.3 Whole shelf, on web and phone
+- [x] 4.4 One item from a photo, on web and phone
+- [x] 4.5 Room scan on the phone (recording itself never tried on a real phone; its video is replaced by a stand-in in tests)
 - [x] 4.6 Review and upload on the web
 
 ## Decisions made by Claude
@@ -71,6 +71,9 @@ Updated: 2026-12-26 | Stage: 2 to 4 of 7 | Next action: get CI green with the An
 | 32  | 2026-12-26 | Monthly AI limit                         | Counts every photo sent, also when it is sent again                                                                                          | That is what costs money                                                                            | `apps/server/src/ai/index.ts`                |
 | 33  | 2026-12-26 | Suggestions for one item                 | Nothing is stored until the person saves; without a connection the name is typed                                                             | Simpler, and no half-finished items                                                                 | `identify-item` route                        |
 | 34  | 2026-12-26 | Things no longer on a photographed shelf | Listed, but nothing is moved unless ticked                                                                                                   | The photo may simply not show them                                                                  | `apps/web/src/pages/scan.tsx`                |
+| 35  | 2026-12-26 | Which pictures of a video are used       | The phone compares small pictures by how much detail they keep, and takes the best one of every few seconds, at most as many as a scan holds | Works offline, and the video never leaves the phone                                                 | `frames.ts` in core                          |
+| 36  | 2026-12-26 | Keeping a room video                     | Deleted after the review, unless the person ticks to keep it on that phone                                                                   | Private by default                                                                                  | `settleVideo` in `capture.tsx`               |
+| 37  | 2026-12-26 | The Add button on the phone              | Opens the camera at once; everything else is under "Other ways"                                                                              | One tap to a photo, as in picture 05a                                                               | `capture.tsx`                                |
 
 ## Needs the owner
 
@@ -83,6 +86,7 @@ None recorded.
 
 ## Log (newest first, one line per finished task)
 
+- 2026-12-26: Photos on the phone: camera, whole shelf, one item, room scan from video or photos, review, waiting without a connection, kept videos. 7 more core tests, 4 more component tests, 4 more browser tests. The Android test app builds in CI.
 - 2026-12-26: AI on the server (four kinds of service and a pretend one for tests) with 24 tests, and on the web: photo of a shelf or room, review, fix, draw, merge, split, undo, with 7 browser tests. Real AI services were not called. Fixed: the server settings page lost its messages after saving.
 - 2026-12-26: Phone app for all of stages 2 and 3, with 16 component tests, and browser tests of two phones syncing through a real server. Each browser test file now gets its own server in Docker too. Fixed: loan reminders were off for new accounts.
 - 2026-12-26: Web app for all of stages 2 and 3, label sheets and server settings, with 23 browser tests that include accessibility rules.

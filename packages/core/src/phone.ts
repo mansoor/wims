@@ -1,4 +1,4 @@
-import { asc, count, eq, inArray, lt } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, lt } from 'drizzle-orm';
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { createTablesSql, searchSql, syncedTables } from './ddl';
 import { AppError, execute, stableId, type Db } from './engine';
@@ -106,6 +106,19 @@ export class PhoneStore {
   identifyLater(scanId: string) {
     this.db.insert(outbox).values({ kind: 'identify', ref: scanId, scanId }).run();
   }
+  private readonly forScan = (scanId: string) => and(eq(outbox.kind, 'identify'), eq(outbox.ref, scanId));
+  /** Whether a scan still waits on this phone for a connection. */
+  isWaiting = (scanId: string) => !!this.db.select().from(outbox).where(this.forScan(scanId)).get();
+  stopWaiting(scanId: string) {
+    this.db.delete(outbox).where(this.forScan(scanId)).run();
+  }
+  /** Scans the server is busy with, so that the phone asks again soon. */
+  looking = () =>
+    !!this.db
+      .select()
+      .from(s.scans)
+      .where(inArray(s.scans.status, ['queued', 'working']))
+      .get();
   /** How much is waiting to be sent. */
   waiting(): number {
     const n = (t: typeof queue | typeof outbox) => (this.db.select({ n: count() }).from(t).get() as { n: number }).n;

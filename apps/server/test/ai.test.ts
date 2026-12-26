@@ -262,7 +262,7 @@ describe('AI services', () => {
     );
     await agree(maya);
     service.answers = [() => wrap.compatible(JSON.stringify(drill({ left: 0, top: 0, right: 9, bottom: 9 })))];
-    expect((await identify(maya, await scanOf(maya, { purpose: 'room' }))).suggestions.roomType).toBe('garage');
+    expect((await identify(maya, await scanOf(maya, { purpose: 'room' }))).suggestions.roomType).toBe('Garage');
     expect(service.calls).toHaveLength(0);
     await identify(maya, await scanOf(maya));
     expect(service.calls[0]!.body.model).toBe('small');
@@ -451,7 +451,7 @@ describe('Photos of shelves and rooms', () => {
   it('AT-1 SCN-4 LOC-1 a garage with two racks becomes a room with two named racks and their shelves', async () => {
     const id = await scanOf(maya, { purpose: 'room', photos: 2 });
     const scan = await identify(maya, id);
-    expect(scan.suggestions.roomType).toBe('garage');
+    expect(scan.suggestions.roomType).toBe('Garage');
     const places = scan.suggestions.places as { name: string; accepted: boolean }[];
     expect(places.map((p) => p.name)).toEqual(expect.arrayContaining(['Metal rack 1', 'Metal rack 2', 'White cabinet 1', 'Blue bin 1']));
     expect(places.find((p) => p.name === 'Blue bin 1')!.accepted).toBe(false);

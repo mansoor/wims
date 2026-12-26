@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CATEGORIES, type Box, type FoundItem, type FoundPlace } from '@wims/core';
+import { CATEGORIES, capitalized, type Box, type FoundItem, type FoundPlace } from '@wims/core';
 
 export type Picture = { jpeg: Buffer; width: number; height: number };
 export type Task = 'items' | 'one' | 'room';
@@ -188,7 +188,7 @@ export function readRoom(raw: unknown, units: AiProvider['units'], pictures: Pic
       box: readBox(e.box, units, pictures[photo]!),
     };
   });
-  return { roomType: text(obj(raw).room_type, 40).toLowerCase(), places };
+  return { roomType: capitalized(text(obj(raw).room_type, 40).toLowerCase()), places };
 }
 /** Some models wrap their answer in a code block or add a sentence around it. */
 export function parseJson(answer: string): unknown {

@@ -387,6 +387,9 @@ export function useForm<V extends Record<string, string>>(first: V) {
   return {
     values,
     set: (some: Partial<V>) => setValues((old) => ({ ...old, ...some })),
+    /** Fills in only what still has its starting value. */
+    fill: (more: Partial<V>, blank: V) =>
+      setValues((old) => ({ ...old, ...Object.fromEntries(Object.entries(more).filter(([k]) => old[k] === blank[k])) })),
     bind: (key: keyof V & string) => ({ value: values[key]!, onChangeText: (v: string) => setValues((old) => ({ ...old, [key]: v })) }),
   };
 }

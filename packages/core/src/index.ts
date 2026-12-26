@@ -11,6 +11,7 @@ export * from './words';
 export * from './naming';
 export * from './tree';
 export * from './directions';
+export * from './frames';
 export * from './geometry';
 export * from './status';
 export * from './suggestions';

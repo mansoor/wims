@@ -13,17 +13,22 @@ export class FakeServer {
   addresses = { home: 'https://home.example.test', public: '' };
   user = { id: 'user-maya', name: 'Maya', email: 'maya@example.com' };
   sent: Sent[] = [];
+  /** Scans the phone asked suggestions for. */
+  asked: string[] = [];
   signedOut = false;
+  ai = { rooms: false, items: false, names: [] as string[], consent: '' };
+  consent = '';
   get me() {
     return {
       ...this.user,
       isAdmin: false,
       hasPassword: true,
-      prefs: { loans: true, transfers: true, invitations: true, lastWorkspaceId: 'ws-house0', aiConsent: '' },
+      prefs: { loans: true, transfers: true, invitations: true, lastWorkspaceId: 'ws-house0', aiConsent: this.consent },
       emailOn: false,
       addresses: this.addresses,
       serverId: 'server-1',
       historyMonths: 12,
+      ai: this.ai,
     };
   }
   /** Runs something on the server, as another person would. */
@@ -43,7 +48,13 @@ export class FakeServer {
     }
     if (path === '/auth/sign-out') return { ok: true };
     if (this.signedOut) throw new AppError('unauthorized', 'Please sign in.');
-    if (path === '/me') return this.me;
+    if (path === '/me') {
+      const consent = (body.prefs as { aiConsent?: string } | undefined)?.aiConsent;
+      if (consent !== undefined) this.consent = consent;
+      return this.me;
+    }
+    const asked = /^\/scans\/(\w+-?\w*)\/identify$/.exec(path);
+    if (asked) return (this.asked.push(asked[1]!), { ok: true });
     if (path === '/me/sessions') return [];
     if (path === '/sync') {
       const results = (body.ops as Op[]).map((op) => {

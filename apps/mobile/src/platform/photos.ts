@@ -37,6 +37,20 @@ export async function sendPhoto(name: string, to: Source) {
   });
   return { status: r.status, body: r.body };
 }
+/** Sends a picture that isn't saved, to ask what is on it. */ // ITM-1
+export async function askAbout(uri: string, to: Source) {
+  const image = await ImageManipulator.manipulate(uri).resize({ width: 1400 }).renderAsync();
+  const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });
+  try {
+    const r = await uploadAsync(to.url, saved.uri, {
+      httpMethod: 'POST',
+      headers: { authorization: `Bearer ${to.token}`, 'x-client': 'app', 'content-type': 'image/jpeg' },
+    });
+    return { status: r.status, body: r.body };
+  } finally {
+    new File(saved.uri).delete();
+  }
+}
 /** Once sent, the picture stays on the phone under its own ID. */
 export function photoSent(name: string, id: string) {
   const file = at(name);

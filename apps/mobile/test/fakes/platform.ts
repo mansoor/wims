@@ -26,12 +26,26 @@ export const photos = {
   keepPhoto: async (uri: string) => `new-${uri}`,
   sendPhoto: async (name: string, to: { url: string }) => (sentPhotos.push(`${name} ${to.url}`), { status: 200, body: '' }),
   photoSent: () => undefined,
+  askAbout: async () => ({
+    status: 200,
+    body: JSON.stringify({
+      item: { name: 'Headlamp', category: 'Outdoor', quantity: 1, color: 'orange', brand: '', tags: ['light'], keywords: 'torch' },
+      duplicateOf: null,
+    }),
+  }),
   localPhoto: (name: string) => `file:///${name}`,
   savedPhoto: () => null,
   fetchPhoto: async () => null,
   forgetPhotos: () => undefined,
   forgetAllPhotos: () => undefined,
 };
+export const video = {
+  framesFrom: async (_uri: string, max: number) => ['frame-1.jpg', 'frame-2.jpg'].slice(0, max),
+  keepVideo: async (_uri: string, name: string) => name,
+  videoFile: (name: string) => `file:///${name}`,
+  dropVideo: (name: string) => void droppedVideos.push(name),
+};
+export const droppedVideos: string[] = [];
 export const scheduled: { list: Reminder[] } = { list: [] };
 export const notify = {
   askToNotify: async () => true,
@@ -43,5 +57,6 @@ export const reset = () => {
   files.clear();
   kept.clear();
   sentPhotos.length = 0;
+  droppedVideos.length = 0;
   scheduled.list = [];
 };

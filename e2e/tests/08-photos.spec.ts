@@ -4,7 +4,7 @@ import { accessible, Api, as, newId, OWNER, ready } from '../helpers';
 test.describe.configure({ mode: 'serial' });
 let home: string;
 let cabinet: string;
-const shot = (page: Page, name: string) => page.screenshot({ path: `test-results-shots/${name}.png` });
+const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/shots/${name}.png` });
 const fake = (model = '') => ({
   ai: { rooms: { provider: 'fake', model, address: '' }, items: null, monthlyLimit: 500 },
 });

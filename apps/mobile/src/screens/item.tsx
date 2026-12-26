@@ -16,8 +16,9 @@ import {
   type ResultOf,
 } from '@wims/core';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { useAi } from '../ai';
 import { OutlineSheet } from '../draw';
 import { newId } from '../ids';
 import { LendSheet, MoveItems, PhotoBtn, PhotoStrip, PlaceField, SuggestField, type Picked } from '../parts';
@@ -434,6 +435,7 @@ function ItemFields({
     </>
   );
 }
+const pick = <T extends object, K extends keyof T>(from: T, keys: K[]) => Object.fromEntries(keys.map((k) => [k, from[k]])) as Pick<T, K>;
 const toArgs = (v: Values, quantity: number, purchasedOn: string) => ({
   category: v.category,
   color: v.color,
@@ -505,7 +507,7 @@ function EditForm({ item }: { item: Item }) {
 }
 /** One new item, with or without photos. */ // ITM-2, ITM-5, ITM-6, ITM-7
 export function AddOne() {
-  const p = useLocalSearchParams<{ name?: string; place?: string }>();
+  const p = useLocalSearchParams<{ name?: string; place?: string; photo?: string }>();
   const { space, edits } = useSpace();
   const router = useRouter();
   const given = useRead('place.get', { id: p.place ?? '' }, !!p.place).data;
@@ -515,15 +517,49 @@ export function AddOne() {
   const f = useForm<Values>({ ...blank, name: p.name ?? '' });
   const [quantity, setQuantity] = useState(1);
   const [date, setDate] = useState('');
-  const [photos, setPhotos] = useState<string[]>([]);
+  const [photos, setPhotos] = useState<string[]>(p.photo ? [p.photo] : []);
   const [round, setRound] = useState(0);
   const act = useAction();
+  const ai = useAi('items');
+  const look = useAction();
+  const [suggested, setSuggested] = useState<'' | 'yes' | 'nothing'>('');
+  const keywords = useRef('');
+  /** Fills in what the person hasn't typed. Nothing is saved until they press Save. */ // ITM-1
+  const suggest = (uri: string) =>
+    void look.run(async () => {
+      if (!ai.on || !(await ai.allow())) return;
+      const found = await app.askAbout(space.id, uri);
+      setSuggested(found ? 'yes' : 'nothing');
+      if (!found) return;
+      keywords.current = found.keywords;
+      const from: Partial<Values> = { ...pick(found, ['name', 'category', 'color', 'brand']), tags: found.tags.join(', ') };
+      f.fill(from, blank);
+      setQuantity((n) => (n === 1 ? found.quantity : n));
+    });
+  const changePhotos = (uris: string[]) => {
+    if (!photos.length && uris[0]) suggest(uris[0]);
+    setPhotos(uris);
+  };
+  const first = useRef(p.photo);
+  useEffect(() => {
+    if (first.current) suggest(first.current);
+    first.current = undefined;
+    // Only the photo this screen was opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const name = f.values.name.trim();
   const twin = useRead('item.similar', { workspaceId: space.id, name }, name.length > 2).data;
   const save = (next: boolean) =>
     void act.run(async () => {
       const id = newId();
-      await app.change('item.add', { id, workspaceId: space.id, name, placeId: place?.id ?? null, ...toArgs(f.values, quantity, date) });
+      await app.change('item.add', {
+        id,
+        workspaceId: space.id,
+        name,
+        placeId: place?.id ?? null,
+        ...toArgs(f.values, quantity, date),
+        keywords: keywords.current,
+      });
       for (const uri of photos) await app.addPhoto(space.id, 'item', id, uri);
       app.say(t('{item} was added.', { item: name }));
       if (!next) return router.replace(`/item/${id}`);
@@ -531,6 +567,8 @@ export function AddOne() {
       setQuantity(1);
       setDate('');
       setPhotos([]);
+      setSuggested('');
+      keywords.current = '';
       setRound(round + 1);
     });
   if (!edits)
@@ -553,7 +591,18 @@ export function AddOne() {
         </Foot>
       }
     >
-      <PhotoStrip uris={photos} onChange={setPhotos} />
+      <PhotoStrip uris={photos} onChange={changePhotos} />
+      {(look.busy && !ai.asking) || suggested ? (
+        <Muted accessibilityLiveRegion="polite">
+          {look.busy
+            ? t('Looking at your photo…')
+            : suggested === 'yes'
+              ? t('Suggested from your photo. Please check it.')
+              : t('We couldn’t tell what this is. Please type its name.')}
+        </Muted>
+      ) : null}
+      <Outcome act={look} />
+      {ai.question}
       <Field label={t('Name')} maxLength={LIMITS.name} {...f.bind('name')} />
       {/* ITM-8 */}
       {twin && (

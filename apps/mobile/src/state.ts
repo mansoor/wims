@@ -35,6 +35,16 @@ export type Me = {
   addresses: Addresses;
   serverId: string;
   historyMonths: number;
+  ai: { rooms: boolean; items: boolean; names: string[]; consent: string };
+};
+export type Suggested = {
+  name: string;
+  category: string;
+  quantity: number;
+  color: string;
+  brand: string;
+  tags: string[];
+  keywords: string;
 };
 export type Server = {
   addresses: Addresses;
@@ -43,6 +53,8 @@ export type Server = {
   /** The address that was typed first. It stays as a last resort. */ typed: string;
 };
 type Saved = { server: Server | null; token: string; me: Me | null };
+
+const noAi: Me['ai'] = { rooms: false, items: false, names: [], consent: '' };
 
 /** Everything the screens share. There is one, and it outlives every screen. */
 class AppState {
@@ -82,7 +94,7 @@ class AppState {
     if (text) {
       const saved = JSON.parse(text) as Saved;
       this.server = saved.server;
-      if (saved.server && saved.me) this.open(saved.server, saved.token, saved.me);
+      if (saved.server && saved.me) this.open(saved.server, saved.token, { ...saved.me, ai: saved.me.ai ?? noAi });
     }
     this.ready = true;
     this.bump();
@@ -115,6 +127,7 @@ class AppState {
   }
   /** After signing in, joining, or changing the password. */
   async signedIn(r: { token: string; me: Me }) {
+    this.meAt = Date.now();
     if (this.store && this.me?.id !== r.me.id) this.erase();
     if (this.store) {
       this.me = r.me;
@@ -200,6 +213,8 @@ class AppState {
       if (refused.length) this.say(refused.map((r) => r.message || t('One change couldn’t be saved.')).join(' '));
       void this.remind();
       void this.fetchPhotos();
+      void this.refreshMe();
+      if (store.looking()) this.syncSoon(1500);
       return true;
     } catch (e) {
       const code = e instanceof AppError ? e.code : 'unavailable';
@@ -216,6 +231,21 @@ class AppState {
       this.syncing = false;
       this.bump();
     }
+  }
+  /** The admin may have turned AI on or off, or changed who gets the photos. */
+  private meAt = 0;
+  private async refreshMe() {
+    if (!this.net || Date.now() - this.meAt < 60_000) return;
+    this.meAt = Date.now();
+    const id = this.me?.id;
+    const me = await this.net.call<Me>('GET', '/me').catch(() => null);
+    if (me && this.me?.id === id && me.id === id && JSON.stringify(me) !== JSON.stringify(this.me)) this.setMe(me);
+  }
+  /** Asks for suggestions now, or as soon as there is a connection. */ // BLK-13
+  identify(scanId: string) {
+    this.store!.identifyLater(scanId);
+    this.bump();
+    this.syncSoon(50);
   }
   /** Places and items keep their pictures on the phone, so that directions work without a connection. */ // NET-8
   private fetching = false;
@@ -267,6 +297,17 @@ class AppState {
     this.syncSoon();
     if (name.startsWith('loan.')) void this.remind();
     return r;
+  }
+  /** What one photo shows. Nothing is stored. */ // ITM-1
+  async askAbout(workspaceId: string, uri: string): Promise<Suggested | null> {
+    const r = await photos
+      .askAbout(uri, { url: `${await this.net!.base()}/api/workspaces/${workspaceId}/identify-item`, token: this.net!.token })
+      .catch(() => {
+        throw offline();
+      });
+    const body = JSON.parse(r.body || '{}') as { item?: Suggested | null; error?: { message: string } };
+    if (r.status >= 300) throw new AppError(statusCode(r.status), body.error?.message ?? t('Something went wrong. Please try again.'));
+    return body.item ?? null;
   }
   async addPhoto(workspaceId: string, kind: 'place' | 'item' | 'loan' | 'scan' | 'cover', ownerId: string, uri: string): Promise<string> {
     const id = newId();

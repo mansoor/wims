@@ -1,11 +1,13 @@
-import { LIMITS, nItems, suggestPlaceName, t, type PlaceType, type ResultOf } from '@wims/core';
+import { LIMITS, colors, nItems, suggestPlaceName, t, type PlaceType, type ResultOf } from '@wims/core';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { VideoView, useVideoPlayer } from 'expo-video';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { FixOutlines, OutlineSheet } from '../draw';
 import { newId } from '../ids';
 import { Chip, ItemLine, PhotoBtn, PlaceField, PlacePicker, Select, SuggestField, type Picked } from '../parts';
-import { app, canEdit, useAction, useRead, useSpace } from '../state';
+import { dropVideo, videoFile } from '../platform/video';
+import { app, canEdit, useAction, useApp, useRead, useSpace } from '../state';
 import {
   Btn,
   Check,
@@ -28,6 +30,7 @@ import {
   Txt,
   useForm,
 } from '../ui';
+import { videoKey, type KeptVideo } from './capture';
 
 export type Place = ResultOf<'place.get'>;
 
@@ -163,7 +166,7 @@ function PlaceView({ place }: { place: Place }) {
           <Empty>{t('Nothing here yet.')}</Empty>
         )}
         {edits && (
-          <Btn kind="primary" to={{ pathname: '/add/one', params: { place: place.id } }}>
+          <Btn kind="primary" to={{ pathname: '/add/shelf', params: { place: place.id } }}>
             {t('Add items here')}
           </Btn>
         )}
@@ -174,6 +177,11 @@ function PlaceView({ place }: { place: Place }) {
             <Btn to={{ pathname: '/place/new', params: { edit: place.id } }}>{t('Edit')}</Btn>
             <Btn onPress={() => setOpen('move')}>{t('Move')}</Btn>
           </Foot>
+          {place.type === 'room' && (
+            <Btn icon="camera" to={{ pathname: '/scan/room', params: { place: place.id } }}>
+              {t('Scan this room')}
+            </Btn>
+          )}
           <PhotoBtn
             many
             label={t('Add a photo')}
@@ -209,6 +217,7 @@ function PlaceView({ place }: { place: Place }) {
           </Btn>
         </Section>
       )}
+      {place.type === 'room' && <RoomVideo roomId={place.id} />}
       {(open === 'fix' || fresh) && photo && (
         <FixOutlines placeId={place.id} photoId={fresh ?? photo.id} onClose={() => (setOpen(null), setFresh(null))} />
       )}
@@ -236,6 +245,34 @@ function PlaceView({ place }: { place: Place }) {
         />
       )}
     </Screen>
+  );
+}
+/** The video of a room scan, if someone chose to keep it on this phone. */ // SCN-9
+function RoomVideo({ roomId }: { roomId: string }) {
+  const a = useApp();
+  const video = a.store!.getMeta<KeptVideo | null>(videoKey(roomId), null);
+  return video && <VideoCard key={video.file} roomId={roomId} file={video.file} />;
+}
+function VideoCard({ roomId, file }: { roomId: string; file: string }) {
+  const player = useVideoPlayer(videoFile(file));
+  return (
+    <Section title={t('Video of this room')}>
+      <VideoView
+        player={player}
+        nativeControls
+        style={{ width: '100%', aspectRatio: 9 / 12, borderRadius: 18, backgroundColor: colors.ink }}
+      />
+      <Btn
+        kind="danger"
+        onPress={() => {
+          dropVideo(file);
+          app.store!.setMeta(videoKey(roomId), null);
+          app.bump();
+        }}
+      >
+        {t('Delete the video')}
+      </Btn>
+    </Section>
   );
 }
 // LOC-5

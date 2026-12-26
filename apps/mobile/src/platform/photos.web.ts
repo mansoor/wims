@@ -17,6 +17,14 @@ export async function sendPhoto(name: string, to: Source) {
   });
   return { status: r.status, body: await r.text() };
 }
+export async function askAbout(uri: string, to: Source) {
+  const r = await fetch(to.url, {
+    method: 'POST',
+    body: await (await fetch(uri)).blob(),
+    headers: { authorization: `Bearer ${to.token}`, 'x-client': 'app', 'content-type': 'image/jpeg' },
+  });
+  return { status: r.status, body: await r.text() };
+}
 export function photoSent(name: string, id: string) {
   const f = files.get(name);
   if (f) for (const size of ['small', 'large']) files.set(`${id}-${size}`, f);

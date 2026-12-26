@@ -2,13 +2,13 @@
 
 Built by `pnpm trace` from requirement IDs in the plan, code comments and test titles. Do not edit by hand. CI runs every test listed here, so "Tested" means the test exists and passes on the main branch.
 
-Must: 115 of 123 tested. Should: 13 of 22 tested. Acceptance tests: 24 of 24 automated.
+Must: 121 of 123 tested. Should: 13 of 22 tested. Acceptance tests: 24 of 24 automated.
 
 ## Acceptance tests
 
 | Test | Name | Automated in |
 | --- | --- | --- |
-| AT-1 | Scan | `server/test/ai.test.ts`, `e2e/tests/08-photos.spec.ts` |
+| AT-1 | Scan | `server/test/ai.test.ts`, `e2e/tests/08-photos.spec.ts`, `e2e/tests/09-phone-photos.spec.ts` |
 | AT-2 | Store and find | `e2e/tests/02-places-items.spec.ts` |
 | AT-3 | Move a bin | `core/test/rules.test.ts` |
 | AT-4 | Switch workspace | `core/test/rules.test.ts` |
@@ -30,8 +30,8 @@ Must: 115 of 123 tested. Should: 13 of 22 tested. Acceptance tests: 24 of 24 aut
 | AT-20 | Change address | `server/test/routes.test.ts` |
 | AT-21 | Web and phone together | `server/test/sync.test.ts`, `e2e/tests/07-phone.spec.ts`, `core/test/flows.test.ts` |
 | AT-22 | Bulk transfer | `e2e/tests/02-places-items.spec.ts` |
-| AT-23 | Whole shelf | `server/test/ai.test.ts`, `e2e/tests/08-photos.spec.ts` |
-| AT-24 | Missed item | `e2e/tests/08-photos.spec.ts` |
+| AT-23 | Whole shelf | `server/test/ai.test.ts`, `e2e/tests/08-photos.spec.ts`, `e2e/tests/09-phone-photos.spec.ts` |
+| AT-24 | Missed item | `e2e/tests/08-photos.spec.ts`, `e2e/tests/09-phone-photos.spec.ts` |
 
 ## Requirements
 
@@ -61,7 +61,7 @@ Must: 115 of 123 tested. Should: 13 of 22 tested. Acceptance tests: 24 of 24 aut
 | AI-3 | Must | 4 | A Test button sends a sample photo and reports whether the model can read images and return usable results. | `server/src/ai/index.ts`, `web/src/pages/admin.tsx` | `server/test/ai.test.ts`, `e2e/tests/08-photos.spec.ts` | Tested |
 | AI-4 | Must | 4 | With AI off, every feature works through manual entry. |  | `server/test/ai.test.ts`, `e2e/tests/02-places-items.spec.ts`, `e2e/tests/08-photos.spec.ts` | Tested |
 | AI-5 | Must | 4 | Keys are stored encrypted on the server and never sent to phones. | `server/src/ai/index.ts`, `server/src/settings.ts`, `web/src/pages/admin.tsx` | `server/test/ai.test.ts`, `server/test/routes.test.ts` | Tested |
-| AI-6 | Must | 4 | Before the first AI use, the app names the provider that will receive photos and asks the user to agree. | `server/src/ai/index.ts`, `server/src/routes-scans.ts`, `web/src/ai.tsx` +1 | `server/test/ai.test.ts`, `e2e/tests/08-photos.spec.ts` | Tested |
+| AI-6 | Must | 4 | Before the first AI use, the app names the provider that will receive photos and asks the user to agree. | `mobile/src/ai.tsx`, `server/src/ai/index.ts`, `server/src/routes-scans.ts` +2 | `mobile/test/photos.test.tsx`, `server/test/ai.test.ts`, `e2e/tests/08-photos.spec.ts` | Tested |
 | AI-7 | Must | 4 | The admin can set a monthly request limit for the server. | `server/src/ai/index.ts` | `server/test/ai.test.ts` | Tested |
 | AI-8 | Should | 5 | Room scans and item photos can use different models, to balance quality and cost. | `server/src/ai/index.ts`, `server/src/settings.ts`, `web/src/pages/admin.tsx` | `server/test/ai.test.ts` | Tested |
 | WS-1 | Must | 2 | A user can create several workspaces, each with a name, type (house, office, vacation home, storage unit, other), and optional address and cover photo. | `mobile/src/screens/workspace.tsx`, `web/src/pages/workspace.tsx` | `e2e/tests/01-start.spec.ts` | Tested |
@@ -84,17 +84,17 @@ Must: 115 of 123 tested. Should: 13 of 22 tested. Acceptance tests: 24 of 24 aut
 | MOV-10 | Must | 3 | Every move is recorded with who, when, from and to. | `core/src/commands-items.ts` | `mobile/test/flows.test.tsx`, `core/test/flows.test.ts` | Tested |
 | MOV-11 | Should | 5 | Items can be grouped into a packing list for a trip, then ticked off on arrival. | `core/src/schema.ts` | `core/test/flows.test.ts` | Tested |
 | MOV-12 | Should | 5 | A transfer can be marked temporary, with a reminder to bring the item back. | `mobile/src/screens/transfers.tsx`, `web/src/pages/transfers.tsx` |  | To do |
-| SCN-1 | Must | 4 | The app guides the user through recording one room at a time, with on-screen prompts to pan slowly and open doors and drawers. |  |  | To do |
-| SCN-2 | Must | 4 | The user can use still photos instead of video for any room. |  |  | To do |
-| SCN-3 | Must | 4 | The phone picks clear still frames from the video and uploads only those. |  |  | To do |
-| SCN-4 | Must | 4 | The app detects the room type, storage units and visible shelves or drawers, and outlines each on a photo. | `core/src/commands-scans.ts` | `server/test/ai.test.ts` | Tested |
-| SCN-5 | Must | 4 | A review screen lists every suggested place. The user can accept, rename, merge duplicates, delete, or draw a missed one. | `web/src/pages/scan.tsx`, `core/src/commands-scans.ts`, `core/src/suggestions.ts` | `e2e/tests/08-photos.spec.ts` | Tested |
-| SCN-6 | Must | 4 | If AI is off, unavailable or wrong, the user can add every place by hand with a photo. |  |  | To do |
-| SCN-7 | Must | 4 | A scan can be paused and resumed. Finished rooms are saved. | `server/src/routes-scans.ts`, `web/src/pages/scan.tsx`, `core/src/commands-scans.ts` |  | To do |
+| SCN-1 | Must | 4 | The app guides the user through recording one room at a time, with on-screen prompts to pan slowly and open doors and drawers. | `mobile/src/screens/capture.tsx` | `e2e/tests/09-phone-photos.spec.ts` | Tested |
+| SCN-2 | Must | 4 | The user can use still photos instead of video for any room. | `mobile/src/screens/capture.tsx` | `e2e/tests/09-phone-photos.spec.ts` | Tested |
+| SCN-3 | Must | 4 | The phone picks clear still frames from the video and uploads only those. | `mobile/src/platform/video.ts`, `mobile/src/screens/capture.tsx`, `core/src/frames.ts` | `mobile/test/photos.test.tsx`, `core/test/review.test.ts` | Tested |
+| SCN-4 | Must | 4 | The app detects the room type, storage units and visible shelves or drawers, and outlines each on a photo. | `mobile/src/screens/review.tsx`, `core/src/commands-scans.ts` | `server/test/ai.test.ts` | Tested |
+| SCN-5 | Must | 4 | A review screen lists every suggested place. The user can accept, rename, merge duplicates, delete, or draw a missed one. | `mobile/src/screens/review.tsx`, `web/src/pages/scan.tsx`, `core/src/commands-scans.ts` +1 | `e2e/tests/08-photos.spec.ts`, `e2e/tests/09-phone-photos.spec.ts`, `core/test/review.test.ts` | Tested |
+| SCN-6 | Must | 4 | If AI is off, unavailable or wrong, the user can add every place by hand with a photo. | `mobile/src/screens/review.tsx` |  | To do |
+| SCN-7 | Must | 4 | A scan can be paused and resumed. Finished rooms are saved. | `mobile/src/screens/capture.tsx`, `server/src/routes-scans.ts`, `web/src/pages/scan.tsx` +1 | `e2e/tests/09-phone-photos.spec.ts` | Tested |
 | SCN-8 | Should | 5 | Rescanning a room matches known places first and shows only additions and changes for approval. | `core/src/suggestions.ts` |  | To do |
-| SCN-9 | Must | 4 | The user chooses whether to keep the full video. The default is to delete it from the app once review is done. |  |  | To do |
+| SCN-9 | Must | 4 | The user chooses whether to keep the full video. The default is to delete it from the app once review is done. | `mobile/src/screens/capture.tsx`, `mobile/src/screens/place.tsx` | `mobile/test/photos.test.tsx` | Tested |
 | SCN-10 | Later |  | Supported LiDAR iPhones can create a 3D room map for stronger directions. |  |  | Not in version 1 |
-| LOC-1 | Must | 2 | The app names every detected place using the auto-naming rules. | `mobile/src/screens/place.tsx`, `web/src/pages/places.tsx`, `core/src/commands-scans.ts` +2 | `server/test/ai.test.ts`, `e2e/tests/02-places-items.spec.ts`, `core/test/rules.test.ts` | Tested |
+| LOC-1 | Must | 2 | The app names every detected place using the auto-naming rules. | `mobile/src/screens/place.tsx`, `web/src/pages/places.tsx`, `core/src/commands-scans.ts` +2 | `server/test/ai.test.ts`, `e2e/tests/02-places-items.spec.ts`, `e2e/tests/09-phone-photos.spec.ts` +1 | Tested |
 | LOC-2 | Must | 2 | Owners and members can rename any place. The new name appears in all paths and directions at once. | `mobile/src/screens/place.tsx`, `web/src/pages/places.tsx` | `e2e/tests/02-places-items.spec.ts`, `core/test/rules.test.ts` | Tested |
 | LOC-3 | Must | 2 | Places can be nested up to 8 levels, and moved under another parent. A place cannot be moved inside itself. | `core/src/commands-places.ts`, `core/src/config.ts` | `core/test/rules.test.ts` | Tested |
 | LOC-4 | Must | 2 | Users can browse the tree by list or by tapping outlined regions on photos. | `mobile/app/(tabs)/places.tsx`, `mobile/src/draw.tsx`, `mobile/src/parts.tsx` +3 | `e2e/tests/02-places-items.spec.ts` | Tested |
@@ -102,7 +102,7 @@ Must: 115 of 123 tested. Should: 13 of 22 tested. Acceptance tests: 24 of 24 aut
 | LOC-6 | Must | 2 | Moving a fixed place gives it a new short code. A container keeps its code unless the destination workspace already uses it. Printed QR labels always keep working. | `core/src/commands-places.ts`, `core/src/naming.ts` | `core/test/flows.test.ts`, `core/test/rules.test.ts` | Tested |
 | LOC-7 | Should | 5 | The app creates printable QR labels. Scanning one opens the place and its contents for signed-in members only. | `mobile/app/(tabs)/places.tsx`, `mobile/src/parts.tsx`, `mobile/src/scanner.tsx` +1 | `mobile/test/start.test.tsx`, `e2e/tests/06-web.spec.ts` | Tested |
 | LOC-8 | Should | 5 | A place can be marked private, so only chosen members see it and its contents. | `mobile/src/screens/place.tsx`, `web/src/pages/places.tsx`, `core/src/commands-places.ts` +2 | `core/test/flows.test.ts`, `core/test/rules.test.ts` | Tested |
-| ITM-1 | Must | 4 | The user takes or picks a photo, and the app suggests a name, category, color, brand if visible, and tags. | `server/src/routes-scans.ts`, `web/src/pages/add.tsx` | `server/test/ai.test.ts`, `e2e/tests/08-photos.spec.ts` | Tested |
+| ITM-1 | Must | 4 | The user takes or picks a photo, and the app suggests a name, category, color, brand if visible, and tags. | `mobile/src/platform/photos.ts`, `mobile/src/screens/item.tsx`, `mobile/src/state.ts` +2 | `server/test/ai.test.ts`, `e2e/tests/08-photos.spec.ts`, `e2e/tests/09-phone-photos.spec.ts` | Tested |
 | ITM-2 | Must | 2 | The user can edit every suggestion before saving, or skip AI and type the details. | `mobile/src/screens/item.tsx`, `web/src/pages/add.tsx` | `e2e/tests/02-places-items.spec.ts`, `e2e/tests/08-photos.spec.ts` | Tested |
 | ITM-3 | Must | 2 | The user chooses the place from recent places, search, the photo map, or a QR scan. | `mobile/src/parts.tsx`, `web/src/picker.tsx`, `core/src/queries.ts` | `e2e/tests/02-places-items.spec.ts` | Tested |
 | ITM-4 | Must | 4 | One photo of a rack, shelf or drawer can add many items at once, after a review. Details are under “Adding many items from one photo”. |  |  | To do |
@@ -112,23 +112,23 @@ Must: 115 of 123 tested. Should: 13 of 22 tested. Acceptance tests: 24 of 24 aut
 | ITM-8 | Should | 5 | The app warns when a new item looks like an existing one in the workspace. | `mobile/src/screens/item.tsx`, `server/src/routes-scans.ts`, `web/src/pages/add.tsx` +2 | `core/test/rules.test.ts` | Tested |
 | ITM-9 | Must | 2 | Deleted items can be restored for 30 days. | `mobile/src/screens/more.tsx`, `server/src/maintenance.ts`, `web/src/pages/items.tsx` +1 | `e2e/tests/02-places-items.spec.ts`, `core/test/flows.test.ts` | Tested |
 | ITM-10 | Should | 5 | A workspace owner can export items and places as a CSV file with photos. |  |  | To do |
-| BLK-1 | Must | 4 | The Add button opens the camera in “Whole shelf” mode, with “One item” one tap away. | `web/src/pages/scan.tsx` |  | To do |
-| BLK-2 | Must | 4 | The user can photograph a whole rack or part of one, and take up to 10 photos in one session for wide or deep racks. | `web/src/pages/scan.tsx`, `core/src/commands-places.ts`, `core/src/config.ts` | `server/test/ai.test.ts` | Tested |
-| BLK-3 | Must | 4 | AI outlines each separate item it can see and suggests a name, category and quantity. Identical items are grouped, such as “3 spray paint cans”. | `web/src/pages/scan.tsx` | `server/test/ai.test.ts`, `e2e/tests/08-photos.spec.ts` | Tested |
-| BLK-4 | Must | 4 | Nothing is saved until the user confirms it on the review screen. | `web/src/pages/scan.tsx`, `core/src/commands-scans.ts` | `server/test/ai.test.ts`, `e2e/tests/08-photos.spec.ts`, `core/test/flows.test.ts` | Tested |
-| BLK-5 | Must | 4 | The review screen shows the photo with numbered outlines above a matching list. Tapping an outline or its row highlights both. | `web/src/pages/scan.tsx` | `e2e/tests/08-photos.spec.ts` | Tested |
-| BLK-6 | Must | 4 | Each suggestion can be ticked or unticked, renamed, given another quantity or category, or removed. | `web/src/pages/scan.tsx` | `e2e/tests/08-photos.spec.ts` | Tested |
-| BLK-7 | Must | 4 | Unsure suggestions and possible duplicates appear first and start unticked, with the reason shown. | `web/src/pages/scan.tsx`, `core/src/suggestions.ts`, `core/src/words.ts` | `server/test/ai.test.ts`, `e2e/tests/08-photos.spec.ts`, `core/test/rules.test.ts` | Tested |
-| BLK-8 | Must | 4 | The user can draw around an item AI missed, split one suggestion into several, or merge several into one. | `mobile/src/draw.tsx`, `web/src/boxes.tsx`, `web/src/pages/scan.tsx` +1 | `e2e/tests/08-photos.spec.ts`, `core/test/rules.test.ts` | Tested |
-| BLK-9 | Must | 4 | The user sets the place once for all items. If the photo covers several shelves, each item gets a suggested shelf that can be changed for one item or a group. | `web/src/pages/scan.tsx`, `core/src/suggestions.ts` | `e2e/tests/08-photos.spec.ts`, `core/test/flows.test.ts` | Tested |
-| BLK-10 | Must | 4 | One button adds every ticked item and shows the count, such as “Add 6 items”. Each item keeps its own crop of the photo as its picture. | `server/src/photos.ts`, `web/src/pages/scan.tsx`, `core/src/commands-scans.ts` | `server/test/ai.test.ts`, `e2e/tests/08-photos.spec.ts`, `core/test/flows.test.ts` | Tested |
-| BLK-11 | Must | 4 | For a possible duplicate, the user can skip it, add to the existing quantity, or add it as a new item. | `web/src/pages/scan.tsx`, `core/src/commands-scans.ts` | `e2e/tests/08-photos.spec.ts`, `core/test/flows.test.ts` | Tested |
-| BLK-12 | Must | 4 | The same item seen in overlapping photos is suggested only once. | `web/src/pages/scan.tsx`, `core/src/suggestions.ts` | `server/test/ai.test.ts`, `e2e/tests/08-photos.spec.ts`, `core/test/rules.test.ts` | Tested |
-| BLK-13 | Must | 4 | An unfinished review is saved as a draft. Photos taken offline wait and are identified once the phone reconnects. | `server/src/routes-scans.ts`, `web/src/pages/scan.tsx`, `core/src/commands-scans.ts` +1 | `server/test/ai.test.ts`, `server/test/sync.test.ts`, `e2e/tests/08-photos.spec.ts` | Tested |
-| BLK-14 | Must | 4 | With AI off, the user draws around items on the same photo and types their names. | `web/src/pages/scan.tsx`, `core/src/suggestions.ts` | `e2e/tests/08-photos.spec.ts` | Tested |
-| BLK-15 | Should | 5 | The user can undo the whole group just after adding it. | `web/src/pages/scan.tsx`, `core/src/commands-scans.ts` | `core/test/access.test.ts`, `core/test/flows.test.ts` | Tested |
-| BLK-16 | Should | 5 | A closed box or bin is suggested as a container, with an offer to photograph what is inside. | `web/src/pages/scan.tsx`, `core/src/commands-scans.ts`, `core/src/suggestions.ts` | `core/test/flows.test.ts` | Tested |
-| BLK-17 | Should | 5 | A new photo of a shelf already stocked shows only what looks added or gone. | `web/src/pages/scan.tsx`, `core/src/suggestions.ts` |  | To do |
+| BLK-1 | Must | 4 | The Add button opens the camera in “Whole shelf” mode, with “One item” one tap away. | `mobile/src/screens/capture.tsx`, `web/src/pages/scan.tsx` | `e2e/tests/09-phone-photos.spec.ts` | Tested |
+| BLK-2 | Must | 4 | The user can photograph a whole rack or part of one, and take up to 10 photos in one session for wide or deep racks. | `mobile/src/screens/capture.tsx`, `web/src/pages/scan.tsx`, `core/src/commands-places.ts` +1 | `mobile/test/photos.test.tsx`, `server/test/ai.test.ts`, `e2e/tests/09-phone-photos.spec.ts` | Tested |
+| BLK-3 | Must | 4 | AI outlines each separate item it can see and suggests a name, category and quantity. Identical items are grouped, such as “3 spray paint cans”. | `mobile/src/screens/review.tsx`, `web/src/pages/scan.tsx` | `server/test/ai.test.ts`, `e2e/tests/08-photos.spec.ts` | Tested |
+| BLK-4 | Must | 4 | Nothing is saved until the user confirms it on the review screen. | `mobile/src/screens/review.tsx`, `web/src/pages/scan.tsx`, `core/src/commands-scans.ts` | `server/test/ai.test.ts`, `e2e/tests/08-photos.spec.ts`, `core/test/flows.test.ts` | Tested |
+| BLK-5 | Must | 4 | The review screen shows the photo with numbered outlines above a matching list. Tapping an outline or its row highlights both. | `mobile/src/screens/review.tsx`, `web/src/pages/scan.tsx` | `e2e/tests/08-photos.spec.ts` | Tested |
+| BLK-6 | Must | 4 | Each suggestion can be ticked or unticked, renamed, given another quantity or category, or removed. | `mobile/src/screens/review.tsx`, `web/src/pages/scan.tsx` | `e2e/tests/08-photos.spec.ts`, `core/test/review.test.ts` | Tested |
+| BLK-7 | Must | 4 | Unsure suggestions and possible duplicates appear first and start unticked, with the reason shown. | `mobile/src/screens/review.tsx`, `web/src/pages/scan.tsx`, `core/src/suggestions.ts` +1 | `server/test/ai.test.ts`, `e2e/tests/08-photos.spec.ts`, `core/test/review.test.ts` +1 | Tested |
+| BLK-8 | Must | 4 | The user can draw around an item AI missed, split one suggestion into several, or merge several into one. | `mobile/src/draw.tsx`, `mobile/src/screens/review.tsx`, `web/src/boxes.tsx` +2 | `e2e/tests/08-photos.spec.ts`, `e2e/tests/09-phone-photos.spec.ts`, `core/test/rules.test.ts` | Tested |
+| BLK-9 | Must | 4 | The user sets the place once for all items. If the photo covers several shelves, each item gets a suggested shelf that can be changed for one item or a group. | `mobile/src/screens/review.tsx`, `web/src/pages/scan.tsx`, `core/src/suggestions.ts` | `e2e/tests/08-photos.spec.ts`, `e2e/tests/09-phone-photos.spec.ts`, `core/test/flows.test.ts` +1 | Tested |
+| BLK-10 | Must | 4 | One button adds every ticked item and shows the count, such as “Add 6 items”. Each item keeps its own crop of the photo as its picture. | `mobile/src/screens/review.tsx`, `server/src/photos.ts`, `web/src/pages/scan.tsx` +1 | `server/test/ai.test.ts`, `e2e/tests/08-photos.spec.ts`, `core/test/flows.test.ts` | Tested |
+| BLK-11 | Must | 4 | For a possible duplicate, the user can skip it, add to the existing quantity, or add it as a new item. | `mobile/src/screens/review.tsx`, `web/src/pages/scan.tsx`, `core/src/commands-scans.ts` | `e2e/tests/08-photos.spec.ts`, `core/test/flows.test.ts`, `core/test/review.test.ts` | Tested |
+| BLK-12 | Must | 4 | The same item seen in overlapping photos is suggested only once. | `mobile/src/screens/review.tsx`, `web/src/pages/scan.tsx`, `core/src/suggestions.ts` | `server/test/ai.test.ts`, `e2e/tests/08-photos.spec.ts`, `core/test/rules.test.ts` | Tested |
+| BLK-13 | Must | 4 | An unfinished review is saved as a draft. Photos taken offline wait and are identified once the phone reconnects. | `mobile/src/screens/capture.tsx`, `mobile/src/screens/review.tsx`, `mobile/src/state.ts` +4 | `mobile/test/photos.test.tsx`, `server/test/ai.test.ts`, `server/test/sync.test.ts` +2 | Tested |
+| BLK-14 | Must | 4 | With AI off, the user draws around items on the same photo and types their names. | `mobile/src/screens/review.tsx`, `web/src/pages/scan.tsx`, `core/src/suggestions.ts` | `e2e/tests/08-photos.spec.ts` | Tested |
+| BLK-15 | Should | 5 | The user can undo the whole group just after adding it. | `mobile/src/screens/review.tsx`, `web/src/pages/scan.tsx`, `core/src/commands-scans.ts` | `core/test/access.test.ts`, `core/test/flows.test.ts` | Tested |
+| BLK-16 | Should | 5 | A closed box or bin is suggested as a container, with an offer to photograph what is inside. | `mobile/src/screens/review.tsx`, `web/src/pages/scan.tsx`, `core/src/commands-scans.ts` +1 | `core/test/flows.test.ts` | Tested |
+| BLK-17 | Should | 5 | A new photo of a shelf already stocked shows only what looks added or gone. | `mobile/src/screens/review.tsx`, `web/src/pages/scan.tsx`, `core/src/suggestions.ts` |  | To do |
 | FND-1 | Must | 2 | Search matches name, category, tags, notes and place names, and tolerates small typing errors. | `mobile/app/(tabs)/index.tsx`, `core/src/ddl.ts`, `core/src/search.ts` | `mobile/test/flows.test.tsx`, `e2e/tests/02-places-items.spec.ts`, `core/test/rules.test.ts` | Tested |
 | FND-2 | Must | 2 | Results show the item photo, workspace, full path and status: in place, in use, missing, in transit, lent out or borrowed. | `mobile/app/(tabs)/index.tsx`, `mobile/src/parts.tsx`, `web/src/pages/find.tsx` +2 | `e2e/tests/02-places-items.spec.ts` | Tested |
 | FND-3 | Must | 3 | The result gives word directions built from saved position words, such as “Garage, left of the water heater, Metal rack 1, second shelf from the top, Camping bin”. | `mobile/src/screens/item.tsx`, `web/src/pages/item.tsx`, `core/src/directions.ts` | `mobile/test/flows.test.tsx`, `core/test/rules.test.ts` | Tested |

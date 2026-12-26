@@ -73,6 +73,21 @@ export function Account() {
           <Check label={t('Invitations')} checked={me.prefs.invitations} onChange={pref('invitations')} />
         </Card>
       </Section>
+      {me.ai.names.length > 0 && (
+        <Section title={t('Suggestions from photos')}>
+          <Card pad>
+            <Check
+              label={t('Send my photos to {names} for name suggestions', { names: me.ai.names.join(', ') })}
+              checked={me.prefs.aiConsent === me.ai.consent}
+              onChange={(on) =>
+                void act.run(async () =>
+                  app.setMe(await app.net!.call<Me>('PATCH', '/me', { prefs: { aiConsent: on ? me.ai.consent : '' } })),
+                )
+              }
+            />
+          </Card>
+        </Section>
+      )}
       {/* ACC-9 */}
       <Section title={t('Signed-in devices')}>
         <ErrorNote error={sessions.error} />
