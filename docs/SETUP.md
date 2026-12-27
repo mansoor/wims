@@ -186,7 +186,7 @@ WIMS knows where your valuables are, so protect the accounts that can see them.
 2. Scan the picture with the authenticator app, or copy the key into it, and type the code it shows.
 3. Save the recovery codes somewhere other than that phone. Each one works once in place of a code.
 
-It also protects sign-ins through a family sign-in server, and a password reset doesn't switch it off. The server's clock must be right, or no code will fit.
+It also protects sign-ins through a family sign-in server, and a password reset doesn't switch it off. "Forgot password" asks for a code too, before the password changes, so someone who can read your email can't reset it. The server's clock must be right, or no code will fit.
 
 **If a member forgot their password,** an owner can give them a new one under **Workspace and members**, with **New password**. The member must then choose their own at the next sign-in, unless you untick that.
 

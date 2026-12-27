@@ -16,7 +16,7 @@ import {
   type Addresses,
   type Role,
 } from '@wims/core';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Platform, View } from 'react-native';
 import { familySession } from '../platform/family';
 import { newId } from '../ids';
@@ -291,23 +291,26 @@ function Steps(p: { server: Server; then: (r: Entered) => Promise<unknown>; chil
   );
 }
 type StepProps = { server: Server; ticket: string; attempt: Attempt };
+// ACC-13
+const AppCode = ({ act, name, ...p }: { act: Action; name: string } & Omit<ComponentProps<typeof Field>, 'label'>) => (
+  <Field
+    label={t('Code from your authenticator app')}
+    autoCapitalize="none"
+    autoCorrect={false}
+    autoComplete="one-time-code"
+    textContentType="oneTimeCode"
+    hint={t('Lost your phone? Type one of your recovery codes instead. If you have none, ask the server admin.')}
+    error={fieldError(act, name)}
+    {...p}
+  />
+);
 function SecondStep({ server, ticket, attempt }: StepProps) {
   const f = useForm({ code: '' });
   const act = useAction();
   const go = (code = f.values.code) => void act.run(() => attempt(() => send<Entered>(server, 'POST', '/auth/second', { ticket, code })));
   return (
     <>
-      <Field
-        label={t('Code from your authenticator app')}
-        autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete="one-time-code"
-        textContentType="oneTimeCode"
-        hint={t('Lost your phone? Type one of your recovery codes instead. If you have none, ask the server admin.')}
-        error={fieldError(act, 'code')}
-        onSubmitEditing={(e) => go(e.nativeEvent.text)}
-        {...f.bind('code')}
-      />
+      <AppCode act={act} name="code" onSubmitEditing={(e) => go(e.nativeEvent.text)} {...f.bind('code')} />
       <RestOfError act={act} />
       <Btn kind="primary" busy={act.busy} onPress={() => go()}>
         {t('Continue')}
@@ -513,13 +516,17 @@ function Forgot({ go, server }: P) {
 }
 // ACC-5, ACC-6
 function OneTimeCode({ go, server }: P) {
-  const f = useForm({ email: app.me?.email ?? '', code: '', password: '', again: '' });
+  const f = useForm({ email: app.me?.email ?? '', code: '', password: '', again: '', second: '' });
   const act = useAction();
+  const [second, setSecond] = useState(false);
   const [done, setDone] = useState(false);
   if (done)
     return (
       <Welcome title={t('Password changed')}>
         <Txt>{t('Every device was signed out. Sign in with your new password.')}</Txt>
+        {second && (
+          <Txt>{t('Signing in needs a new code. If your authenticator app still shows the one you just used, wait for the next.')}</Txt>
+        )}
         <Btn kind="primary" onPress={() => go({ name: 'sign-in' })}>
           {t('Sign in')}
         </Btn>
@@ -530,6 +537,7 @@ function OneTimeCode({ go, server }: P) {
       <Field label={t('Email')} {...emailProps} {...f.bind('email')} />
       <Field label={t('Code')} autoCapitalize="none" autoCorrect={false} autoComplete="one-time-code" {...f.bind('code')} />
       <NewPassword bind={f.bind} act={act} label={t('New password')} />
+      {second && <AppCode act={act} name="second" {...f.bind('second')} />}
       <RestOfError act={act} />
       <Btn
         kind="primary"
@@ -538,7 +546,18 @@ function OneTimeCode({ go, server }: P) {
           void act.run(async () => {
             const v = f.values;
             samePasswords(v.password, v.again);
-            await send(server, 'POST', '/auth/reset', { email: v.email, token: v.code.trim(), password: v.password });
+            try {
+              await send(server, 'POST', '/auth/reset', {
+                email: v.email,
+                token: v.code.trim(),
+                password: v.password,
+                ...(second ? { second: v.second } : {}),
+              });
+            } catch (e) {
+              // ACC-13: the code field appears for people with two-step sign-in.
+              if (!second && e instanceof AppError && e.code === 'second_step') return setSecond(true);
+              throw e;
+            }
             setDone(true);
           })
         }

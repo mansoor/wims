@@ -293,7 +293,7 @@ A lookup shows interest, not proof that the person took the item, so the app say
 | ACC-3 | **Change password** (signed in): the user enters the current and new password. All other devices are signed out. | Must |
 | ACC-4 | **Reset password while signed in**: a user who has forgotten the current password can request a reset link from Settings, or a one-time code from the server admin if email is not set up. | Must |
 | ACC-5 | **Forgot password** (signed out): the user enters an email and receives a reset link. The screen shows the same message whether or not the account exists. Without email, the server admin issues a one-time code. A locked-out admin resets the password with a command on the server. | Must |
-| ACC-6 | Reset links and codes work once and expire after 30 minutes. A completed reset signs out every device. | Must |
+| ACC-6 | Reset links and codes work once and expire after 30 minutes. A completed reset signs out every device. For someone with two-step sign-in, the password changes only after a code from their authenticator app or a recovery code. | Must |
 | ACC-7 | The app tells the user about any password or email change, and also by email if it is set up. | Must |
 | ACC-8 | Repeated failed sign-ins and reset requests are slowed by account and by network address. | Must |
 | ACC-9 | The user can see signed-in devices and sign out any of them. | Should |

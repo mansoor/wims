@@ -142,6 +142,14 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
     throttle.clear('sign-in', a.email, req.ip);
     return letIn(req, reply, user.id, { byPassword: true });
   });
+  /** After five wrong codes the ticket or link is used up, and the person starts again. */
+  const countWrongCode = (row: { id: string; attempts: number }) => {
+    if (row.attempts >= 4) auth.useToken(row.id);
+    db.update(s.oneTimeTokens)
+      .set({ attempts: row.attempts + 1 })
+      .where(eq(s.oneTimeTokens.id, row.id))
+      .run();
+  };
   const tooLate = () => new AppError('unauthorized', t('That took too long. Please sign in again.'));
   /** The code after the password, or a recovery code. */ // ACC-13
   app.post('/api/auth/second', async (req: Req, reply) => {
@@ -155,12 +163,7 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
     throttle.begin('second', row.userId, req.ip);
     const how = auth.twoStep.check(row.userId, a.code);
     if (!how) {
-      // After a few wrong codes the password is asked again.
-      if (row.attempts >= 4) auth.useToken(row.id);
-      db.update(s.oneTimeTokens)
-        .set({ attempts: row.attempts + 1 })
-        .where(eq(s.oneTimeTokens.id, row.id))
-        .run();
+      countWrongCode(row);
       throw wrongCode();
     }
     if (!auth.useToken(row.id)) throw tooLate();
@@ -244,7 +247,10 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
   });
   /** With a link from an email, or an email address plus the admin's one-time code. */ // ACC-6
   app.post('/api/auth/reset', async (req: Req) => {
-    const a = parse(z.object({ token: z.string().max(100), email: email.optional(), password }), req.body);
+    const a = parse(
+      z.object({ token: z.string().max(100), email: email.optional(), password, second: z.string().max(40).optional() }),
+      req.body,
+    );
     const account = a.email ?? '';
     throttle.check('reset', account, req.ip);
     const user = a.email ? auth.byEmail(a.email) : undefined;
@@ -259,6 +265,19 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
     }
     const owner = auth.user(row.userId)!;
     await checkPassword(a.password, [owner.name, owner.email.split('@')[0]!], d.leaked);
+    // Reading someone's mail is not enough. This comes after the password check, because a code works only once. (ACC-13)
+    if (auth.twoStep.isOn(owner.id)) {
+      if (!a.second)
+        throw new AppError('second_step', t('Type the code from your authenticator app. If you can’t type it here, update this app.'));
+      throttle.begin('reset-second', owner.id, req.ip);
+      const how = auth.twoStep.check(owner.id, a.second);
+      if (!how) {
+        countWrongCode(row);
+        throw wrongCode('second');
+      }
+      throttle.clear('reset-second', owner.id, req.ip);
+      if (how === 'recovery') tellPerson(owner.id, 'recovery_used', owner.email, t('A recovery code was used to reset your password'));
+    }
     if (!auth.useToken(row.id)) throw invalid(t('This link was already used or has expired. Ask for a new one.'));
     await auth.setPassword(owner.id, a.password);
     auth.endSessions(owner.id);
@@ -300,8 +319,8 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
     auth.hasPassword(who.userId) ? confirmPassword(who, current, ip) : needFreshSession(who);
 
   // --- Two-step sign-in --- // ACC-13
-  const wrongCode = () =>
-    new AppError('invalid', t('That code isn’t right, or was used already. Wait for the next one and try again.'), { field: 'code' });
+  const wrongCode = (field = 'code') =>
+    new AppError('invalid', t('That code isn’t right, or was used already. Wait for the next one and try again.'), { field });
   const confirmCode = (who: SignedIn, code: string, ip: string) => {
     throttle.begin('second', who.userId, ip);
     if (!auth.twoStep.check(who.userId, code)) throw wrongCode();

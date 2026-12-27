@@ -1,5 +1,5 @@
 import { APP_NAME, APP_TAGLINE, AppError, LIMITS, roleName, t, type Role, type WorkspaceType } from '@wims/core';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { cache, call, useAction, type Action, type Me } from '../api';
 import { Button, ErrorNote, Field, Form, Loading, Select, useForm } from '../ui';
@@ -115,21 +115,25 @@ function Steps({ done, start = null, children }: { done: () => unknown; start?: 
     </>
   );
 }
+// ACC-13
+const AppCode = ({ act, name, ...p }: { act: Action; name: string } & Omit<ComponentProps<typeof Field>, 'label'>) => (
+  <Field
+    label={t('Code from your authenticator app')}
+    autoComplete="one-time-code"
+    autoCapitalize="none"
+    spellCheck={false}
+    autoFocus
+    hint={t('Lost your phone? Type one of your recovery codes instead. If you have none, ask the server admin.')}
+    error={fieldError(act, name)}
+    {...p}
+  />
+);
 function SecondStep({ ticket, attempt }: { ticket: string; attempt: Attempt }) {
   const f = useForm({ code: '' });
   const act = useAction();
   return (
     <Form onSubmit={() => void act.run(() => attempt(() => call('POST', '/auth/second', { ticket, code: f.values.code })))}>
-      <Field
-        label={t('Code from your authenticator app')}
-        autoComplete="one-time-code"
-        autoCapitalize="none"
-        spellCheck={false}
-        autoFocus
-        hint={t('Lost your phone? Type one of your recovery codes instead. If you have none, ask the server admin.')}
-        error={fieldError(act, 'code')}
-        {...f.bind('code')}
-      />
+      <AppCode act={act} name="code" {...f.bind('code')} />
       <RestOfError act={act} />
       <Button type="submit" kind="primary" busy={act.busy}>
         {t('Continue')}
@@ -304,13 +308,17 @@ const hashToken = () => location.hash.slice(1);
 export function Reset({ withCode, email = '' }: { withCode?: boolean; email?: string }) {
   const [token] = useState(hashToken);
   const byCode = withCode || !token;
-  const f = useForm({ email, code: '', password: '', again: '' });
+  const f = useForm({ email, code: '', password: '', again: '', second: '' });
   const act = useAction();
+  const [second, setSecond] = useState(false);
   const [done, setDone] = useState(false);
   if (done)
     return (
       <Welcome title={t('Password changed')}>
         <p>{t('Every device was signed out. Sign in with your new password.')}</p>
+        {second && (
+          <p>{t('Signing in needs a new code. If your authenticator app still shows the one you just used, wait for the next.')}</p>
+        )}
         <a className="btn primary" href="/">
           {t('Sign in')}
         </a>
@@ -323,11 +331,18 @@ export function Reset({ withCode, email = '' }: { withCode?: boolean; email?: st
           void act.run(async () => {
             const v = f.values;
             samePasswords(v.password, v.again);
-            await call('POST', '/auth/reset', {
-              token: byCode ? v.code.trim() : token,
-              password: v.password,
-              ...(byCode ? { email: v.email } : {}),
-            });
+            try {
+              await call('POST', '/auth/reset', {
+                token: byCode ? v.code.trim() : token,
+                password: v.password,
+                ...(byCode ? { email: v.email } : {}),
+                ...(second ? { second: v.second } : {}),
+              });
+            } catch (e) {
+              // ACC-13: the code field appears for people with two-step sign-in.
+              if (!second && e instanceof AppError && e.code === 'second_step') return setSecond(true);
+              throw e;
+            }
             setDone(true);
           })
         }
@@ -339,6 +354,7 @@ export function Reset({ withCode, email = '' }: { withCode?: boolean; email?: st
           </>
         )}
         <NewPassword bind={f.bind} act={act} label={t('New password')} />
+        {second && <AppCode act={act} name="second" {...f.bind('second')} />}
         <RestOfError act={act} />
         <Button type="submit" kind="primary" busy={act.busy}>
           {t('Change password')}

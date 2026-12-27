@@ -44,6 +44,27 @@ describe('ACC-13 two-step sign-in', () => {
     await press('Start again');
     expect(await screen.findByLabelText('Password')).toBeTruthy();
   });
+  it('ACC-6 a reset with a one-time code asks for it too', async () => {
+    await begin();
+    await press('Forgot password?');
+    await press('I have a one-time code');
+    await type('Email', 'maya@example.com');
+    await type('Code', 'ABCDE-22345');
+    await type('New password', 'green kettle sings');
+    await type('Password again', 'green kettle sings');
+    expect(screen.queryByLabelText(field)).toBeNull();
+    await press('Change password');
+    await type(field, '000000');
+    await press('Change password');
+    await text('That code isn’t right.');
+    await type(field, '123456');
+    await press('Change password');
+    await text(/Signing in needs a new code/);
+    expect(server.sent.at(-1)).toMatchObject({
+      path: '/auth/reset',
+      body: { email: 'maya@example.com', token: 'ABCDE-22345', password: 'green kettle sings', second: '123456' },
+    });
+  });
   it('is turned on in the app, which then shows the recovery codes once', async () => {
     await signedIn();
     await go('/account');

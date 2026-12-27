@@ -118,12 +118,55 @@ describe('ACC-13 two-step sign-in', () => {
     await sam.ok(sam.post('/api/me/two-step/off', { current: PASSWORD, code: fresh.codes[1] }));
     expect((await signIn(SAM)).r.code).toBe('ok');
   });
-  it('ACC-6 a password reset does not get around it', async () => {
-    await turnOn(sam);
-    const { code } = await h.maya.ok(h.maya.post(`/api/admin/accounts/${sam.me!.id}/reset-code`));
+  it('ACC-6 the admin’s reset code changes nothing without the code from the app', async () => {
+    const { secret } = await turnOn(sam);
+    const { code: token } = await h.maya.ok(h.maya.post(`/api/admin/accounts/${sam.me!.id}/reset-code`));
     const c = stranger();
-    await c.ok(c.post('/api/auth/reset', { token: code, email: SAM, password: NEW }));
+    const reset = (more: object = {}) => c.post('/api/auth/reset', { token, email: SAM, password: NEW, ...more });
+    expect((await reset()).code).toBe('second_step');
+    const wrong = await reset({ second: '000000' });
+    expect([wrong.code, wrong.body.error.data.field]).toEqual(['invalid', 'second']);
+    // Still signed in, with the old password.
+    expect((await sam.get('/api/me')).status).toBe(200);
+    expect((await signIn(SAM)).r.code).toBe('second_step');
+    const second = codeAt(secret, stepNow());
+    // A password that is refused does not use up the code.
+    expect((await reset({ second, password: 'short' })).code).toBe('invalid');
+    expect((await reset({ second })).code).toBe('ok');
+    expect((await sam.get('/api/me')).status).toBe(401);
+    expect((await signIn(SAM)).r.code).toBe('unauthorized');
     expect((await signIn(SAM, NEW)).r.code).toBe('second_step');
+  });
+  it('ACC-5 ACC-6 an emailed link takes a recovery code too, and ends after five wrong codes', async () => {
+    const { codes } = await turnOn(sam);
+    h.server.emailOn();
+    const link = async () => {
+      h.server.mails.length = 0;
+      await stranger().post('/api/auth/forgot', { email: SAM });
+      await h.server.deps.jobs.idle();
+      return h.server.mails[0]!.button!.url.split('#')[1]!;
+    };
+    const reset = (token: string, second?: string) => h.server.client('10.9.0.1').post('/api/auth/reset', { token, password: NEW, second });
+    const first = await link();
+    for (let i = 0; i < 5; i++) expect((await reset(first, '000000')).code).toBe('invalid');
+    expect((await stranger().post('/api/auth/reset', { token: first, password: NEW, second: codes[0] })).message).toContain('already used');
+    // Someone who has only the mailbox can't hold up the person's own sign-in.
+    const own = await signIn(SAM);
+    await own.c.ok(own.c.post('/api/auth/second', { ticket: own.ticket, code: codes[1] }));
+    const next = await link();
+    const c = stranger();
+    expect((await c.post('/api/auth/reset', { token: next, password: NEW })).code).toBe('second_step');
+    await c.ok(c.post('/api/auth/reset', { token: next, password: NEW, second: codes[2] }));
+    expect((await signIn(SAM, NEW)).r.code).toBe('second_step');
+  });
+  it('ACC-8 wrong codes at a reset slow down more, also with a new link each time', async () => {
+    await turnOn(sam);
+    let last = '';
+    for (let i = 0; i < 16 && last !== 'too_many'; i++) {
+      const { code: token } = await h.maya.ok(h.maya.post(`/api/admin/accounts/${sam.me!.id}/reset-code`));
+      last = (await h.server.client(`10.9.1.${i}`).post('/api/auth/reset', { token, email: SAM, password: NEW, second: '000000' })).code;
+    }
+    expect(last).toBe('too_many');
   });
   it('only an admin with the right password turns it off for someone else', async () => {
     await turnOn(sam);

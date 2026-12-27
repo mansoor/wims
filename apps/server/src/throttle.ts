@@ -18,13 +18,13 @@ export class Throttle {
   }
   /**
    * Throws while someone must wait. The account limit is short, so a stranger can't lock a person out for long.
-   * Only someone who knows the password gets as far as the second step, and six digits need more protection.
+   * Only someone who knows the password, or has a reset link, gets as far as a six-digit code, and that needs more protection.
    */
   check(kind: string, account: string, address: string) {
     const wait = Math.max(
       this.waitFor(`${kind}|${account}|${address}`, 5, 900_000),
       // Without a name there is nobody to protect, and one stranger would slow down everyone.
-      account ? this.waitFor(`${kind}|account|${account}`, 10, kind === 'second' ? 900_000 : 30_000) : 0,
+      account ? this.waitFor(`${kind}|account|${account}`, 10, kind.endsWith('second') ? 900_000 : 30_000) : 0,
       this.waitFor(`${kind}|address|${address}`, 30, 900_000),
     );
     if (wait > 0) {

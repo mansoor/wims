@@ -209,8 +209,8 @@ test('MEM-7 a comment on an item names a person, who gets a message that leads t
 });
 
 test('MEM-6, ACC-13, ACC-14 a new password from the owner, then two-step sign-in, in the browser', async ({ browser }) => {
-  // Five sign-ins and as many accessibility scans.
-  test.setTimeout(120_000);
+  // Many sign-ins, a reset and as many accessibility scans.
+  test.setTimeout(240_000);
   await page.goto('/workspace');
   await page.getByRole('button', { name: 'New password for Priya' }).click();
   await page.getByLabel('Your password').fill(PASSWORD);
@@ -236,7 +236,7 @@ test('MEM-6, ACC-13, ACC-14 a new password from the owner, then two-step sign-in
   const secret = (await priya.getByRole('dialog').locator('.code').textContent())!.trim();
   await priya.getByLabel('Code from your authenticator app').fill(appCode(secret));
   await priya.getByRole('button', { name: 'Turn on', exact: true }).last().click();
-  const recovery = (await priya.getByRole('dialog').locator('.code li').first().textContent())!.trim();
+  const [recovery, another] = await priya.getByRole('dialog').locator('.code li').allTextContents();
   await priya.getByRole('button', { name: 'I have saved them' }).click();
   await expect(priya.getByText('On. 8 recovery codes left.')).toBeVisible();
 
@@ -253,7 +253,31 @@ test('MEM-6, ACC-13, ACC-14 a new password from the owner, then two-step sign-in
     await expect(other.getByRole('heading', { name: 'What are you looking for?' })).toBeVisible();
   };
   await enter(appCode(secret, 1));
-  await enter(recovery);
+  await enter(recovery!.trim());
+
+  // ACC-6: a reset asks for the code too, before the password changes.
+  await page.goto('/admin');
+  await page.getByRole('button', { name: 'Reset code for Priya' }).click();
+  await page.getByRole('button', { name: 'Create code' }).click();
+  const token = (await page.getByRole('dialog').locator('.code').textContent())!.trim();
+  const lost = await (await browser.newContext()).newPage();
+  await lost.goto('/forgot');
+  await lost.getByRole('button', { name: 'I have a one-time code' }).click();
+  await lost.getByLabel('Email').fill('priya@example.com');
+  await lost.getByLabel('Code').fill(token);
+  await lost.getByLabel('New password', { exact: true }).fill(PASSWORD);
+  await lost.getByLabel('Password again').fill(PASSWORD);
+  await lost.getByRole('button', { name: 'Change password' }).click();
+  const second = lost.getByLabel('Code from your authenticator app');
+  await expect(second).toBeFocused();
+  await second.fill('000000');
+  await lost.getByRole('button', { name: 'Change password' }).click();
+  await expect(lost.locator('.field-error')).toBeVisible();
+  await accessible(lost);
+  await lost.screenshot({ path: test.info().outputPath('reset-code.png'), fullPage: true });
+  await second.fill(another!.trim());
+  await lost.getByRole('button', { name: 'Change password' }).click();
+  await expect(lost.getByRole('heading', { name: 'Password changed' })).toBeVisible();
 
   // The server admin helps someone who lost everything.
   await page.goto('/admin');

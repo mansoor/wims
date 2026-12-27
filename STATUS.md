@@ -94,6 +94,7 @@ Stages 2 to 6 share one commit, because the first fully green run came after all
 | 63  | 2026-12-27 | The member's own private places after such a reset                  | Allowed, said in the guide, and the member is told                                                                                                     | Refusing would tell the owner that hidden places exist; two-step sign-in keeps the owner out                                      | The same place                                           |
 | 64  | 2026-12-27 | Kind of second step                                                 | Codes from an authenticator app, with recovery codes; not required for everyone                                                                        | Works without email, internet or a paid service, on every phone                                                                   | Add passkeys later                                       |
 | 65  | 2026-12-27 | Who can turn two-step sign-in off for someone?                      | The person, or the server admin; not workspace owners                                                                                                  | An owner who could set the password and switch this off would have the account                                                    | `two-step-off` route                                     |
+| 66  | 2026-12-27 | Two-step code at a password reset                                   | Asked before the password changes, for links and one-time codes; a recovery code works too                                                             | The owner's choice: someone who can read the email must not be able to change the password or sign the person out                 | `/api/auth/reset` in `routes-auth.ts`                    |
 
 ## The running app
 
@@ -125,6 +126,7 @@ The development app runs on the build computer with sample data: <http://localho
 ## Log (newest first, one line per finished task)
 
 - 2026-12-27: Comments on items and places, passwords given by owners with a forced change, and two-step sign-in, on the web and on phones (MEM-6, MEM-7, ACC-13, ACC-14). Not in a release yet: version 1.0.0 doesn't have them.
+- 2026-12-27: A password reset asks people with two-step sign-in for their code before anything changes (ACC-6, ACC-13).
 - 2026-12-27: The setup guide says how a separate property gets its own owner and members. Checked against the code and the words on the screens.
 - 2026-12-26: The setup guide has steps for Nginx Proxy Manager. Its extra file was tried with the released image: the port is closed, and the visitor's real address is recognised.
 - 2026-12-26: Released `v1.0.0`. The app carries the right signature, all checksums fit, and `compose.yml` with its default settings pulled the image without signing in and started version 1.0.0. The two trial releases stay on GitHub, marked as such.

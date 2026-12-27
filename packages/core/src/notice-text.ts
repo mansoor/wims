@@ -35,7 +35,7 @@ export function noticeText(n: Pick<Notice, 'type' | 'data'>): string {
     case 'two_step_off':
       return t('Two-step sign-in was turned off for your account. If you didn’t ask for this, tell the server admin now.');
     case 'recovery_used':
-      return t('A recovery code was used to sign in. If this wasn’t you, change your password now.');
+      return t('A recovery code was used for your account. If this wasn’t you, change your password now.');
     case 'comment':
       return t('{name} left you a comment on {item}.', v);
     case 'backup_old':

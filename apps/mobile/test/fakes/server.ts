@@ -67,6 +67,11 @@ export class FakeServer {
       if (body.password !== 'right password') throw new AppError('unauthorized', 'That email and password don’t match.');
       return this.letIn();
     }
+    if (path === '/auth/reset') {
+      if (!body.second) throw new AppError('second_step', 'Type the code from your authenticator app.');
+      if (body.second !== '123456') throw new AppError('invalid', 'That code isn’t right.', { field: 'second' });
+      return { ok: true };
+    }
     if (path === '/auth/family/token') return this.letIn();
     if (path === '/auth/second' || path === '/auth/new-password') {
       if (body.ticket !== `ticket-${this.steps[0]}`) throw new AppError('unauthorized', 'That took too long. Please sign in again.');
