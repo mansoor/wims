@@ -1,10 +1,11 @@
-import { familyProblem, t, whenInText, type AppError } from '@wims/core';
+import { familyProblem, t, tn, whenInText, type AppError } from '@wims/core';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { cache, call, signOut, useAction, useGet, type Me } from '../api';
 import { Page } from '../page';
 import { Button, Check, Dialog, ErrorNote, Field, Form, Load, Outcome, toast, useForm } from '../ui';
 import { fieldError, NewPassword, RestOfError, samePasswords } from './auth';
+import { TwoStep } from './security';
 
 type Session = { id: string; device: string; address: string; since: number; lastUsed: number; current: boolean };
 /** "Chrome on Windows" from what a browser says about itself. */
@@ -42,6 +43,7 @@ export function Account({ me: given }: { me?: Me }) {
 }
 function AccountView({ me }: { me: Me }) {
   const [open, setOpen] = useState<'password' | 'email' | 'family' | 'delete' | null>(null);
+  const [twoStep, setTwoStep] = useState<'on' | 'off' | 'codes' | null>(null);
   const f = useForm({ name: me.name });
   const act = useAction();
   const came = useSearchParams()[0].get('family');
@@ -50,7 +52,7 @@ function AccountView({ me }: { me: Me }) {
     cache.setQueryData(['me'], m);
     cache.setQueryData(['/me'], m);
   };
-  const pref = (key: 'loans' | 'transfers' | 'invitations', on: boolean) =>
+  const pref = (key: 'loans' | 'transfers' | 'invitations' | 'comments', on: boolean) =>
     void act.run(async () => saveMe(await call<Me>('PATCH', '/me', { prefs: { [key]: on } })));
   return (
     <Page title={t('Your account')} className="narrow-page" search={false}>
@@ -101,6 +103,31 @@ function AccountView({ me }: { me: Me }) {
             <Button saves onClick={() => setOpen('password')}>
               {me.hasPassword ? t('Change password') : t('Set a password')}
             </Button>
+          </div>
+          {/* ACC-13 */}
+          <div className="line apart">
+            <div>
+              <h3>{t('Two-step sign-in')}</h3>
+              <p className="muted">
+                {me.twoStep.on
+                  ? tn(me.twoStep.codesLeft, 'On. {count} recovery code left.', 'On. {count} recovery codes left.')
+                  : t('Off. Your password alone is enough to sign in.')}
+              </p>
+            </div>
+            {me.twoStep.on ? (
+              <span className="line">
+                <Button saves onClick={() => setTwoStep('codes')}>
+                  {t('New recovery codes')}
+                </Button>
+                <Button saves onClick={() => setTwoStep('off')}>
+                  {t('Turn off')}
+                </Button>
+              </span>
+            ) : (
+              <Button saves onClick={() => setTwoStep('on')}>
+                {t('Turn on')}
+              </Button>
+            )}
           </div>
           {me.family && (
             <div className="line apart">
@@ -168,6 +195,7 @@ function AccountView({ me }: { me: Me }) {
             onChange={(e) => pref('transfers', e.target.checked)}
           />
           <Check label={t('Invitations')} checked={me.prefs.invitations} onChange={(e) => pref('invitations', e.target.checked)} />
+          <Check label={t('Comments that name me')} checked={me.prefs.comments} onChange={(e) => pref('comments', e.target.checked)} />
         </section>
         {me.ai.names.length > 0 && (
           <section className="card pad stack tight">
@@ -189,6 +217,7 @@ function AccountView({ me }: { me: Me }) {
           </Button>
         </section>
       </div>
+      {twoStep && <TwoStep me={me} to={twoStep} onClose={() => setTwoStep(null)} />}
       {open === 'password' && <ChangePassword me={me} onClose={() => setOpen(null)} />}
       {open === 'email' && <ChangeEmail onDone={saveMe} onClose={() => setOpen(null)} />}
       {open === 'family' && <ConnectFamily me={me} onClose={() => setOpen(null)} />}

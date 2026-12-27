@@ -131,8 +131,9 @@ export type Me = {
   emailVerified: boolean;
   isAdmin: boolean;
   hasPassword: boolean;
+  twoStep: { on: boolean; codesLeft: number };
   family: { label: string; connected: boolean } | null;
-  prefs: { loans: boolean; transfers: boolean; invitations: boolean; lastWorkspaceId: string | null; aiConsent: string };
+  prefs: { loans: boolean; transfers: boolean; invitations: boolean; comments: boolean; lastWorkspaceId: string | null; aiConsent: string };
   emailOn: boolean;
   addresses: Addresses;
   serverId: string;

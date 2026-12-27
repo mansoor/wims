@@ -1,4 +1,4 @@
-import { t, whenInText, type AppError } from '@wims/core';
+import { t, tn, whenInText, type AppError } from '@wims/core';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { askToNotify } from '../platform/notify';
@@ -6,6 +6,7 @@ import { app, useAction, useApp, type Me } from '../state';
 import { Btn, Card, Check, ErrorNote, Field, Muted, Note, Outcome, Row, Rows, Screen, Section, Sheet, Txt, useForm } from '../ui';
 import { LockSetting } from '../lock';
 import { SignOut } from './more';
+import { TwoStep } from './security';
 import { fieldError, NewPassword, passwordProps, RestOfError, samePasswords } from './start';
 import { useFetch } from './workspace';
 
@@ -34,10 +35,11 @@ export const deviceName = (ua: string) => {
 export function Account() {
   const me = useApp().me!;
   const [open, setOpen] = useState<'password' | 'email' | 'delete' | null>(null);
+  const [twoStep, setTwoStep] = useState<'on' | 'off' | 'codes' | null>(null);
   const f = useForm({ name: me.name });
   const act = useAction();
   const sessions = useFetch<Session[]>('/me/sessions');
-  const pref = (key: 'loans' | 'transfers' | 'invitations') => (on: boolean) =>
+  const pref = (key: 'loans' | 'transfers' | 'invitations' | 'comments') => (on: boolean) =>
     void act.run(async () => {
       if (on && key === 'loans' && !(await askToNotify()))
         app.say(t('Notifications are turned off for this app. Turn them on in your phone’s settings.'));
@@ -67,11 +69,32 @@ export function Account() {
         <Btn onPress={() => setOpen('email')}>{t('Change email')}</Btn>
         <Btn onPress={() => setOpen('password')}>{me.hasPassword ? t('Change password') : t('Set a password')}</Btn>
       </Card>
+      {/* ACC-13 */}
+      {me.twoStep && (
+        <Section title={t('Two-step sign-in')}>
+          <Card pad>
+            <Txt>
+              {me.twoStep.on
+                ? tn(me.twoStep.codesLeft, 'On. {count} recovery code left.', 'On. {count} recovery codes left.')
+                : t('Off. Your password alone is enough to sign in.')}
+            </Txt>
+            {me.twoStep.on ? (
+              <>
+                <Btn onPress={() => setTwoStep('codes')}>{t('New recovery codes')}</Btn>
+                <Btn onPress={() => setTwoStep('off')}>{t('Turn off two-step sign-in')}</Btn>
+              </>
+            ) : (
+              <Btn onPress={() => setTwoStep('on')}>{t('Turn on two-step sign-in')}</Btn>
+            )}
+          </Card>
+        </Section>
+      )}
       <Section title={t('Reminders and messages')}>
         <Card pad style={{ gap: 4 }}>
           <Check label={t('Loan reminders on my phone')} checked={me.prefs.loans} onChange={pref('loans')} />
           <Check label={t('Things arriving from another property')} checked={me.prefs.transfers} onChange={pref('transfers')} />
           <Check label={t('Invitations')} checked={me.prefs.invitations} onChange={pref('invitations')} />
+          <Check label={t('Comments that name me')} checked={me.prefs.comments ?? true} onChange={pref('comments')} />
         </Card>
       </Section>
       {me.ai.names.length > 0 && (
@@ -123,6 +146,7 @@ export function Account() {
       <Btn kind="danger" onPress={() => setOpen('delete')}>
         {t('Delete my account')}
       </Btn>
+      {twoStep && <TwoStep me={me} to={twoStep} onClose={() => setTwoStep(null)} />}
       {open === 'password' && <ChangePassword me={me} onClose={() => setOpen(null)} />}
       {open === 'email' && <ChangeEmail onClose={() => setOpen(null)} />}
       {open === 'delete' && <DeleteAccount onClose={() => setOpen(null)} />}

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { accessible, Api, as, ready, KID, mailTo, OWNER, PASSWORD, SAM, signIn } from '../helpers';
+import { accessible, Api, appCode, as, ready, KID, mailTo, OWNER, PASSWORD, SAM, signIn } from '../helpers';
 
 test.describe.configure({ mode: 'serial' });
 let page: Page;
@@ -180,4 +180,86 @@ test('ACC-3, ACC-4, ACC-9, AT-10 changing the password and signing out another d
   await other.reload();
   await expect(other.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await expect(sam.getByText('This device')).toBeVisible();
+});
+
+test('MEM-7 a comment on an item names a person, who gets a message that leads there', async ({ browser }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Switch workspace/ }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Primary house/ })
+    .click();
+  await expect(page.getByRole('button', { name: 'Switch workspace. Now in Primary house' })).toBeVisible();
+  await page.goto('/items');
+  await page.getByRole('link', { name: /Cordless drill/ }).click();
+  await page.getByLabel('Write a comment').fill('I took it to Dad’s, back on Sunday');
+  await page.getByRole('checkbox', { name: 'Priya' }).check();
+  await accessible(page);
+  await page.getByRole('button', { name: 'Add comment' }).click();
+  await expect(page.getByLabel('Write a comment')).toHaveValue('');
+  const priya = await as(browser, 'priya@example.com');
+  await priya.goto('/messages');
+  await expect(priya.getByText('Maya left you a comment on Cordless drill.')).toBeVisible();
+  await priya.getByRole('link', { name: 'Open' }).click();
+  await expect(priya.getByText('I took it to Dad’s, back on Sunday')).toBeVisible();
+  await expect(priya.getByRole('button', { name: /^Delete the comment/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Delete the comment by You' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText('No comments yet.')).toBeVisible();
+});
+
+test('MEM-6, ACC-13, ACC-14 a new password from the owner, then two-step sign-in, in the browser', async ({ browser }) => {
+  // Five sign-ins and as many accessibility scans.
+  test.setTimeout(120_000);
+  await page.goto('/workspace');
+  await page.getByRole('button', { name: 'New password for Priya' }).click();
+  await page.getByLabel('Your password').fill(PASSWORD);
+  await accessible(page);
+  await page.getByRole('button', { name: 'Make a new password' }).click();
+  const given = (await page.getByRole('dialog').locator('.code').textContent())!.trim();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+
+  const priya = await (await browser.newContext()).newPage();
+  await signIn(priya, 'priya@example.com', given);
+  await priya.getByLabel('New password').fill(PASSWORD);
+  await priya.getByLabel('Password again').fill(PASSWORD);
+  await accessible(priya);
+  await priya.getByRole('button', { name: 'Save and sign in' }).click();
+  await expect(priya.getByRole('heading', { name: 'What are you looking for?' })).toBeVisible();
+
+  await priya.goto('/account');
+  await priya.getByRole('button', { name: 'Turn on', exact: true }).click();
+  await priya.getByLabel('Your password').fill(PASSWORD);
+  await priya.getByRole('button', { name: 'Continue' }).click();
+  await priya.getByAltText('Code for your authenticator app').waitFor();
+  await accessible(priya);
+  const secret = (await priya.getByRole('dialog').locator('.code').textContent())!.trim();
+  await priya.getByLabel('Code from your authenticator app').fill(appCode(secret));
+  await priya.getByRole('button', { name: 'Turn on', exact: true }).last().click();
+  const recovery = (await priya.getByRole('dialog').locator('.code li').first().textContent())!.trim();
+  await priya.getByRole('button', { name: 'I have saved them' }).click();
+  await expect(priya.getByText('On. 8 recovery codes left.')).toBeVisible();
+
+  const enter = async (code: string) => {
+    const other = await (await browser.newContext()).newPage();
+    await signIn(other, 'priya@example.com');
+    const field = other.getByLabel('Code from your authenticator app');
+    await field.fill('000000');
+    await other.getByRole('button', { name: 'Continue' }).click();
+    await expect(other.locator('.field-error')).toBeVisible();
+    await accessible(other);
+    await field.fill(code);
+    await other.getByRole('button', { name: 'Continue' }).click();
+    await expect(other.getByRole('heading', { name: 'What are you looking for?' })).toBeVisible();
+  };
+  await enter(appCode(secret, 1));
+  await enter(recovery);
+
+  // The server admin helps someone who lost everything.
+  await page.goto('/admin');
+  await page.getByRole('button', { name: 'Turn off two-step sign-in for Priya' }).click();
+  await page.getByLabel('Your password').fill(PASSWORD);
+  await page.getByRole('dialog').getByRole('button', { name: 'Turn off' }).click();
+  await expect(page.getByRole('button', { name: 'Turn off two-step sign-in for Priya' })).toHaveCount(0);
+  await as(browser, 'priya@example.com');
 });

@@ -54,20 +54,21 @@ Each task ends with its check passing and `STATUS.md` updated. AT-n is acceptanc
 
 ## Stage 5: "Should", in order of everyday value
 
-| Task                                                                 | Requirements        |
-| -------------------------------------------------------------------- | ------------------- |
-| 5.1 Undo a group, duplicate warning, container offer, shelf re-photo | BLK-15 to 17, ITM-8 |
-| 5.2 Ask the last person, tell reporters                              | AUD-10, 11          |
-| 5.3 Partial return, ready-written reminder                           | LON-9, 10           |
-| 5.4 QR labels, scan and sheets                                       | LOC-7, WEB-9        |
-| 5.5 Everyday words in search                                         | FND-8               |
-| 5.6 Workspace color and icon                                         | WS-7                |
-| 5.7 Temporary transfers and packing lists                            | MOV-11, 12          |
-| 5.8 Devices, app lock, family sign-in                                | ACC-9, 11, 12       |
-| 5.9 Private places                                                   | LOC-8               |
-| 5.10 CSV export                                                      | ITM-10              |
-| 5.11 Two AI models, rescan matching                                  | AI-8, SCN-8         |
-| 5.12 Server images for two processor types                           | SRV-9               |
+| Task                                                                 | Requirements         |
+| -------------------------------------------------------------------- | -------------------- |
+| 5.1 Undo a group, duplicate warning, container offer, shelf re-photo | BLK-15 to 17, ITM-8  |
+| 5.2 Ask the last person, tell reporters                              | AUD-10, 11           |
+| 5.3 Partial return, ready-written reminder                           | LON-9, 10            |
+| 5.4 QR labels, scan and sheets                                       | LOC-7, WEB-9         |
+| 5.5 Everyday words in search                                         | FND-8                |
+| 5.6 Workspace color and icon                                         | WS-7                 |
+| 5.7 Temporary transfers and packing lists                            | MOV-11, 12           |
+| 5.8 Devices, app lock, family sign-in                                | ACC-9, 11, 12        |
+| 5.9 Private places                                                   | LOC-8                |
+| 5.10 CSV export                                                      | ITM-10               |
+| 5.11 Two AI models, rescan matching                                  | AI-8, SCN-8          |
+| 5.12 Server images for two processor types                           | SRV-9                |
+| 5.13 Two-step sign-in, passwords given by owners, comments           | ACC-13, 14, MEM-6, 7 |
 
 ## Stage 6: quality
 

@@ -173,10 +173,30 @@ Good to know:
 
 - Give each property two owners. If the only one can't be reached, nobody else can manage its members.
 - Any owner can invite people who are new to the server, and everyone shares its disk space and monthly AI photo limit.
-- The server's admin doesn't see other people's workspaces in the app. But backups hold everything, and an admin can make them and reset passwords.
+- The server's admin doesn't see other people's workspaces in the app. But backups hold everything, and an admin can make them and give anyone a new password.
 - Roles are for a whole workspace. A single room can't have its own owner; mark it as private to choose which members see it.
 
-## 5. Things to set once
+## 5. Keep the accounts safe
+
+WIMS knows where your valuables are, so protect the accounts that can see them.
+
+**Turn on two-step sign-in,** at least for the server admin and every owner. After the password, WIMS then asks for a code from an authenticator app on the phone.
+
+1. Open **Your account** and choose **Turn on** under **Two-step sign-in**.
+2. Scan the picture with the authenticator app, or copy the key into it, and type the code it shows.
+3. Save the recovery codes somewhere other than that phone. Each one works once in place of a code.
+
+It also protects sign-ins through a family sign-in server, and a password reset doesn't switch it off. The server's clock must be right, or no code will fit.
+
+**If a member forgot their password,** an owner can give them a new one under **Workspace and members**, with **New password**. The member must then choose their own at the next sign-in, unless you untick that.
+
+- This works only if you own every workspace the member belongs to, and they don't run the server. Otherwise the server admin does it under **Server settings**.
+- The member is signed out everywhere and gets a message that you did it. Two-step sign-in stays on.
+- Whoever sets a password can sign in with it until it is changed, and would then see places the member marked as private. Two-step sign-in prevents that.
+
+**If someone lost their phone and the recovery codes,** the server admin turns two-step sign-in off for them under **Server settings**. Be sure it is really them who asks.
+
+## 6. Things to set once
 
 - **Backups.** WIMS makes one every night, on the same disk. Copy them to another place. See [BACKUP.md](BACKUP.md).
 - **Time zone.** Set `TZ` in `.env`, for example `TZ=Europe/Paris`.
@@ -197,4 +217,6 @@ Good to know:
 | The browser warns about the certificate      | `docker compose -f compose.yml -f compose.https.yml logs https` shows what Let's Encrypt answered |
 | The iPhone app doesn't find the home address | Settings, Privacy & Security, Local Network: turn WIMS on                                         |
 | The admin forgot the password                | `docker compose exec server node dist/cli.js reset-password you@example.com`                      |
+| The admin lost the phone and recovery codes  | `docker compose exec server node dist/cli.js two-step-off you@example.com`                        |
+| "That code isn't right", every time          | The server's clock is wrong. `docker compose exec server date` must show the right time           |
 | Nobody is admin any more                     | `docker compose exec server node dist/cli.js make-admin you@example.com`                          |

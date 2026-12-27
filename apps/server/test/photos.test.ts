@@ -54,6 +54,8 @@ it('SRV-6 nightly clean-up removes deleted items after 30 days, with their files
   const id = newId('it');
   await h.maya.ok(h.maya.post(`/api/workspaces/${h.house}/items`, { id, name: 'Old vase' }));
   await h.maya.photo(h.house, 'item', id);
+  const said = () => (h.server.db.$client.prepare('SELECT count(*) AS n FROM comments').get() as { n: number }).n;
+  await h.maya.ok(h.maya.post('/api/comments', { id: newId('co'), itemId: id, text: 'From grandma' }));
   const dir = join(h.server.dataDir, 'photos');
   const files = () => readdirSync(dir).flatMap((d) => readdirSync(join(dir, d)));
   expect(files()).toHaveLength(3);
@@ -61,9 +63,11 @@ it('SRV-6 nightly clean-up removes deleted items after 30 days, with their files
   const day = 86_400_000;
   purge(h.server.db, 12, Date.now() + 29 * day);
   await h.maya.ok(h.maya.post(`/api/items/${id}/restore`)); // ITM-9: still there on day 29
+  expect(said()).toBe(1); // MEM-7
   await h.maya.ok(h.maya.post('/api/items/delete', { ids: [id] }));
   purge(h.server.db, 12, Date.now() + 31 * day);
   expect((await h.maya.post(`/api/items/${id}/restore`)).code).toBe('not_found');
+  expect(said()).toBe(0);
   for (const d of readdirSync(dir)) for (const f of readdirSync(join(dir, d))) utimesSync(join(dir, d, f), 1, 1);
   await h.server.deps.photos.sweep();
   expect(files()).toEqual([]);

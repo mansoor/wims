@@ -38,6 +38,8 @@ const STATUS: Record<ErrorCode, number> = {
   unavailable: 503,
   offline: 503,
   version: 426,
+  second_step: 403,
+  new_password: 403,
 };
 
 /** The only parts of the API for people who are not signed in. */

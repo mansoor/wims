@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 
@@ -95,6 +96,15 @@ export async function violations(page: Page) {
   return r.violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.html.replace(/ (class|style)="[^"]*"/g, '').slice(0, 200)}`));
 }
 export const accessible = async (page: Page) => expect(await violations(page)).toEqual([]);
+/** What an authenticator app shows, now or some half minutes later. */
+export function appCode(secret: string, later = 0) {
+  const bits = [...secret].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');
+  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((x) => parseInt(x, 2)));
+  const step = Buffer.alloc(8);
+  step.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + later));
+  const mac = createHmac('sha1', key).update(step).digest();
+  return String((mac.readUInt32BE(mac[19]! & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}
 /** The newest message to an address, from the test mail server. */
 export async function mailTo(page: Page, email: string, subject: RegExp): Promise<string> {
   const base = process.env.WIMS_MAIL!;

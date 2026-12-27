@@ -50,7 +50,16 @@ export function purge(db: ServerDb, historyMonths: number, now = Date.now()) {
       .where(and(lt(s.items.deletedAt, old), notInArray(s.items.id, tx.select({ id: s.loans.itemId }).from(s.loans))))
       .run();
     tx.delete(s.places).where(lt(s.places.deletedAt, old)).run();
-    for (const table of [s.photos, s.outlines, s.packingLists, s.packingEntries, s.people] as const)
+    // Nobody can reach what was said about something that is gone.
+    tx.delete(s.comments)
+      .where(
+        or(
+          and(isNotNull(s.comments.itemId), notInArray(s.comments.itemId, tx.select({ id: s.items.id }).from(s.items))),
+          and(isNotNull(s.comments.placeId), notInArray(s.comments.placeId, tx.select({ id: s.places.id }).from(s.places))),
+        ),
+      )
+      .run();
+    for (const table of [s.photos, s.outlines, s.packingLists, s.packingEntries, s.people, s.comments] as const)
       tx.delete(table).where(lt(table.deletedAt, old)).run();
     const orphans = tx
       .select({ id: s.photos.id })

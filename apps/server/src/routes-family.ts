@@ -15,7 +15,8 @@ const PATH = '/api/auth/family';
 const APP = 'homeitems://family';
 type Started = { state: string; nonce: string; verifier: string; back: string; app: string; link: string; until: number };
 export type FamilyHelp = {
-  signedIn: (req: Req, reply: FastifyReply, userId: string) => Promise<unknown>;
+  /** Starts a session, or asks for the second step first. */ // ACC-13
+  letIn: (req: Req, reply: FastifyReply, userId: string) => Promise<unknown>;
   /** Invitations that were made for this address and still work. */
   invited: (email: string) => (typeof s.invitations.$inferSelect)[];
   /** Asks for the current password, or for a fresh sign-in where there is none. */
@@ -160,7 +161,13 @@ export function familyRoutes(app: FastifyInstance, d: Deps, help: FamilyHelp) {
     const who = await findPerson(claims);
     if (typeof who === 'string') return refuse(who);
     if (start.app) return finish(reply, true, 'code', auth.makeToken('family', who.id, 2, start.app));
-    await help.signedIn(req, reply, who.id);
+    try {
+      await help.letIn(req, reply, who.id);
+    } catch (e) {
+      if (!(e instanceof AppError) || e.code !== 'second_step') throw e;
+      // After the # it stays in the browser, and out of every log.
+      return reply.redirect(`/#second=${String(e.data?.ticket)}`);
+    }
     return reply.redirect('/');
   });
 
@@ -174,7 +181,8 @@ export function familyRoutes(app: FastifyInstance, d: Deps, help: FamilyHelp) {
       throttle.fail('family', req.ip, req.ip);
       throw new AppError('unauthorized', t('The family sign-in didn’t work. Please try again.'));
     }
-    return help.signedIn(req, reply, row.userId);
+    if (auth.info(row.userId)?.disabled) throw new AppError('forbidden', t('This account is turned off. Ask the server admin.'));
+    return help.letIn(req, reply, row.userId);
   });
 
   async function findPerson(c: {

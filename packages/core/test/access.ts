@@ -31,6 +31,9 @@ export const requests: Record<string, (x: World) => Record<string, unknown>> = {
     maya('photo.add', { id: 'ph-gone00', workspaceId: 'ws-house0', kind: 'item', ownerId: 'it-drill0' }),
     { id: 'ph-gone00' }
   ),
+  'comment.add': () => ({ id: 'co-new000', itemId: 'it-drill0', text: 'Back on Sunday' }),
+  'comment.delete': ({ sam }) => (sam('comment.add', { id: 'co-gone00', itemId: 'it-drill0', text: 'Oops' }), { id: 'co-gone00' }),
+  'comment.list': () => ({ placeId: 'pl-kitchen' }),
   'item.add': () => ({ id: 'it-new000', workspaceId: 'ws-house0', name: 'Whisk' }),
   'item.edit': () => ({ id: 'it-drill0', name: 'Drill' }),
   'item.move': () => ({ ids: ['it-drill0'], placeId: 'pl-kitchen' }),

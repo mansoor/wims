@@ -30,6 +30,8 @@ export type Me = {
   email: string;
   isAdmin: boolean;
   hasPassword: boolean;
+  /** Missing when the server, or what this phone remembers of it, is older. */
+  twoStep?: { on: boolean; codesLeft: number };
   prefs: NotificationPrefs & { lastWorkspaceId: string | null; aiConsent: string };
   emailOn: boolean;
   addresses: Addresses;

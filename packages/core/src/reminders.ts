@@ -4,11 +4,19 @@ import type { LoanRow } from './queries';
 import type { Transfer } from './schema';
 
 export type Reminder = { id: string; at: number; title: string; body: string; url: string };
-export type NotificationPrefs = { loans: boolean; transfers: boolean; invitations: boolean };
-export const defaultPrefs: NotificationPrefs = { loans: true, transfers: true, invitations: true };
+export type NotificationPrefs = { loans: boolean; transfers: boolean; invitations: boolean; comments: boolean };
+export const defaultPrefs: NotificationPrefs = { loans: true, transfers: true, invitations: true, comments: true };
 /** Messages of a kind this person turned off are left out. */ // MEM-5
 export const wantedNotices = <N extends { type: string }>(list: N[], prefs: NotificationPrefs): N[] =>
-  list.filter((n) => (n.type.startsWith('transfer_') ? prefs.transfers : n.type === 'invited' ? prefs.invitations : true));
+  list.filter((n) =>
+    n.type.startsWith('transfer_')
+      ? prefs.transfers
+      : n.type === 'invited'
+        ? prefs.invitations
+        : n.type === 'comment'
+          ? (prefs.comments ?? true)
+          : true,
+  );
 const HOUR = 9;
 /** iPhones hold at most 64 waiting notifications for an app. */
 const MOST = 60;

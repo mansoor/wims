@@ -45,7 +45,9 @@ const leadsTo = (n: Notice) =>
       ? '/admin'
       : n.data.itemId
         ? `/items/${n.data.itemId}`
-        : null;
+        : n.data.placeId
+          ? `/places/${n.data.placeId}`
+          : null;
 
 // MEM-5, AUD-10
 export function Messages() {

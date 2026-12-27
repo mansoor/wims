@@ -96,6 +96,7 @@ function complete(ctx: Ctx, transfer: s.Transfer, placeId: string | null) {
       .run();
     ctx.db.update(s.photos).set(to).where(inArray(s.photos.placeId, ids)).run();
     ctx.db.update(s.outlines).set(to).where(inArray(s.outlines.placeId, ids)).run();
+    ctx.db.update(s.comments).set(to).where(inArray(s.comments.placeId, ids)).run(); // MEM-7
     ctx.db
       .update(s.events)
       .set(to)
@@ -137,6 +138,7 @@ function complete(ctx: Ctx, transfer: s.Transfer, placeId: string | null) {
       .run();
     ctx.db.update(s.photos).set(to).where(inArray(s.photos.itemId, ids)).run();
     ctx.db.update(s.events).set(to).where(inArray(s.events.itemId, ids)).run();
+    ctx.db.update(s.comments).set(to).where(inArray(s.comments.itemId, ids)).run(); // MEM-7
     ctx.db.update(s.packingEntries).set({ deletedAt: ctx.now }).where(inArray(s.packingEntries.itemId, ids)).run();
     const loans = ctx.db.select().from(s.loans).where(inArray(s.loans.itemId, ids)).all();
     for (const loan of loans)

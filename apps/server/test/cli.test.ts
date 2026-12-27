@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { expect, it } from 'vitest';
+import { codeAt, stepNow } from '../src/two-step';
 import { PASSWORD, startServer } from './server';
 
 const run = promisify(execFile);
@@ -39,4 +40,18 @@ it('AT-16 ACC-5 SRV-6 the commands add sample data, back up, restore and let a l
   expect(item.directions.steps.length).toBeGreaterThanOrEqual(3);
   expect((await c.get(`/api/photos/${drill.photoId}/large`)).status).toBe(200);
   await s.stop();
+}, 150_000);
+it('ACC-13 a command lets in an admin who lost the phone and the recovery codes', async () => {
+  const s = await startServer();
+  const c = s.client();
+  await c.setup();
+  const { secret } = await c.ok(c.post('/api/me/two-step/start', { current: PASSWORD }));
+  await c.ok(c.post('/api/me/two-step/confirm', { code: codeAt(secret, stepNow()) }));
+  expect((await s.client('10.0.0.9').signIn('maya@example.test')).code).toBe('second_step');
+  await s.stop(true);
+  expect(await cli(s.dataDir, 'two-step-off', 'maya@example.test')).toContain('Done.');
+  const again = await startServer({ dataDir: s.dataDir });
+  const back = again.client();
+  await back.ok(back.signIn('maya@example.test'));
+  await again.stop();
 }, 150_000);

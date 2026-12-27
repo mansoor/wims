@@ -2,6 +2,7 @@ import { and, desc, eq, gt, gte, inArray, isNull, lt, ne, or, sql } from 'drizzl
 import { z } from 'zod';
 import { LIMITS } from './config';
 import { type Ctx, notFound, query } from './engine';
+import { commentTarget } from './commands-comments';
 import { packingList, quantityOut } from './commands-items';
 import { theScan } from './commands-scans';
 import { gather, inChunks, workspaceName } from './commands-transfers';
@@ -998,6 +999,40 @@ export const queries = {
               .orderBy(s.photos.sort)
               .get()?.id ?? null,
         }));
+    },
+  }),
+
+  /** Oldest first, as a conversation reads. */ // MEM-7
+  'comment.list': query({
+    role: 'viewer',
+    route: 'GET /comments',
+    args: z.object({ itemId: f.id.optional(), placeId: f.id.optional() }),
+    run(ctx, a) {
+      const on = commentTarget(ctx, a, 'viewer');
+      const owns = ctx.roleIn(on.workspaceId) === 'owner';
+      const members = ctx.membersOf(on.workspaceId);
+      return {
+        comments: ctx.db
+          .select()
+          .from(s.comments)
+          .where(and(on.itemId ? eq(s.comments.itemId, on.itemId) : eq(s.comments.placeId, on.placeId!), live(s.comments)))
+          .orderBy(desc(s.comments.createdAt), desc(s.comments.id))
+          .limit(200)
+          .all()
+          .reverse()
+          .map((c) => ({
+            id: c.id,
+            text: c.text,
+            at: c.createdAt,
+            by: c.createdBy === ctx.userId ? t('You') : ctx.userName(c.createdBy),
+            to: c.toUserIds.map((id) => (id === ctx.userId ? t('you') : ctx.userName(id))),
+            canDelete: c.createdBy === ctx.userId || owns,
+          })),
+        /** Who can be named: everyone else who sees it. */
+        people: members
+          .filter((m) => m.userId !== ctx.userId && ctx.canSee(on.workspaceId, on.seenIn, m.userId))
+          .map((m) => ({ id: m.userId, name: ctx.userName(m.userId) })),
+      };
     },
   }),
 

@@ -20,7 +20,11 @@ export type ErrorCode =
   | 'too_many'
   | 'unavailable'
   | 'offline'
-  | 'version';
+  | 'version'
+  /** The password was right, and a code from the authenticator app comes next. */
+  | 'second_step'
+  /** The password was given by someone else, and must be replaced first. */
+  | 'new_password';
 export class AppError extends Error {
   constructor(
     readonly code: ErrorCode,

@@ -264,10 +264,84 @@ export const passwordProps = {
   textContentType: 'password',
 } as const;
 
-function SignInForm({ server, email, then }: { server: Server; email: string; then: (r: Entered) => Promise<unknown> }) {
+type Step = { code: 'second_step' | 'new_password'; ticket: string };
+type Attempt = (work: () => Promise<Entered | null>) => Promise<void>;
+/** Signing in, and what the server may ask for after that: a code, or a password of one's own. */ // ACC-13, ACC-14
+function Steps(p: { server: Server; then: (r: Entered) => Promise<unknown>; children: (attempt: Attempt) => ReactNode }) {
+  const [step, setStep] = useState<Step | null>(null);
+  const attempt: Attempt = async (work) => {
+    let r: Entered | null;
+    try {
+      r = await work();
+    } catch (e) {
+      if (!(e instanceof AppError) || (e.code !== 'second_step' && e.code !== 'new_password')) throw e;
+      return setStep({ code: e.code, ticket: String(e.data?.ticket) });
+    }
+    if (r) await p.then(r);
+  };
+  if (!step) return p.children(attempt);
+  const Next = step.code === 'second_step' ? SecondStep : OwnPassword;
+  return (
+    <>
+      <Next key={step.ticket} server={p.server} ticket={step.ticket} attempt={attempt} />
+      <Btn kind="text" onPress={() => setStep(null)}>
+        {t('Start again')}
+      </Btn>
+    </>
+  );
+}
+type StepProps = { server: Server; ticket: string; attempt: Attempt };
+function SecondStep({ server, ticket, attempt }: StepProps) {
+  const f = useForm({ code: '' });
+  const act = useAction();
+  const go = (code = f.values.code) => void act.run(() => attempt(() => send<Entered>(server, 'POST', '/auth/second', { ticket, code })));
+  return (
+    <>
+      <Field
+        label={t('Code from your authenticator app')}
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="one-time-code"
+        textContentType="oneTimeCode"
+        hint={t('Lost your phone? Type one of your recovery codes instead. If you have none, ask the server admin.')}
+        error={fieldError(act, 'code')}
+        onSubmitEditing={(e) => go(e.nativeEvent.text)}
+        {...f.bind('code')}
+      />
+      <RestOfError act={act} />
+      <Btn kind="primary" busy={act.busy} onPress={() => go()}>
+        {t('Continue')}
+      </Btn>
+    </>
+  );
+}
+function OwnPassword({ server, ticket, attempt }: StepProps) {
+  const f = useForm({ password: '', again: '' });
+  const act = useAction();
+  return (
+    <>
+      <Txt>{t('Someone gave you this password. Choose your own now, so that only you know it.')}</Txt>
+      <NewPassword bind={f.bind} act={act} label={t('New password')} />
+      <RestOfError act={act} />
+      <Btn
+        kind="primary"
+        busy={act.busy}
+        onPress={() =>
+          void act.run(async () => {
+            samePasswords(f.values.password, f.values.again);
+            await attempt(() => send<Entered>(server, 'POST', '/auth/new-password', { ticket, password: f.values.password }));
+          })
+        }
+      >
+        {t('Save and sign in')}
+      </Btn>
+    </>
+  );
+}
+function SignInForm({ server, email, attempt }: { server: Server; email: string; attempt: Attempt }) {
   const f = useForm({ email, password: '' });
   const act = useAction();
-  const go = (typed = f.values) => void act.run(async () => then(await send<Entered>(server, 'POST', '/auth/sign-in', typed)));
+  const go = (typed = f.values) => void act.run(() => attempt(() => send<Entered>(server, 'POST', '/auth/sign-in', typed)));
   return (
     <>
       <Field label={t('Email')} {...emailProps} {...f.bind('email')} />
@@ -308,36 +382,34 @@ function SignIn({ go, server }: P) {
             : t('You were signed out. Please sign in again.')}
         </Note>
       )}
-      <SignInForm server={server} email={a.me?.email ?? ''} then={enter} />
-      {state?.familySignIn ? (
-        <>
-          <ErrorNote error={family.error} />
-          <Btn
-            busy={family.busy}
-            onPress={() =>
-              void family.run(async () => {
-                const r = await familySignIn(server);
-                if (r) await enter(r);
-              })
-            }
-          >
-            {state.familySignIn}
-          </Btn>
-        </>
-      ) : null}
-      <Btn kind="text" onPress={() => go({ name: 'forgot' })}>
-        {t('Forgot password?')}
-      </Btn>
-      <Btn kind="text" onPress={() => go({ name: 'link' })}>
-        {t('I have an invitation link')}
-      </Btn>
-      {state?.signupOpen ? (
-        <Btn kind="text" onPress={() => go({ name: 'sign-up' })}>
-          {t('Create an account')}
-        </Btn>
-      ) : (
-        <Muted center>{t('No account yet? Ask someone in the family for an invitation.')}</Muted>
-      )}
+      <Steps server={server} then={enter}>
+        {(attempt) => (
+          <>
+            <SignInForm server={server} email={a.me?.email ?? ''} attempt={attempt} />
+            {state?.familySignIn ? (
+              <>
+                <ErrorNote error={family.error} />
+                <Btn busy={family.busy} onPress={() => void family.run(() => attempt(() => familySignIn(server)))}>
+                  {state.familySignIn}
+                </Btn>
+              </>
+            ) : null}
+            <Btn kind="text" onPress={() => go({ name: 'forgot' })}>
+              {t('Forgot password?')}
+            </Btn>
+            <Btn kind="text" onPress={() => go({ name: 'link' })}>
+              {t('I have an invitation link')}
+            </Btn>
+            {state?.signupOpen ? (
+              <Btn kind="text" onPress={() => go({ name: 'sign-up' })}>
+                {t('Create an account')}
+              </Btn>
+            ) : (
+              <Muted center>{t('No account yet? Ask someone in the family for an invitation.')}</Muted>
+            )}
+          </>
+        )}
+      </Steps>
       {!a.me && (
         <>
           <Muted center>{t('Server: {address}', { address: server.typed })}</Muted>
@@ -502,16 +574,17 @@ function Join({ go, server, token }: P & { token: string }) {
         ))}
       </Rows>
       {signIn ? (
-        <SignInForm
+        <Steps
           server={server}
-          email={invite.email}
           then={async (r) => {
             await app.signedIn(r);
             const j = await app.net!.call<{ workspaceId: string | null }>('POST', '/invitations/accept', { token });
             await app.sync();
             if (j.workspaceId) app.switchTo(j.workspaceId);
           }}
-        />
+        >
+          {(attempt) => <SignInForm server={server} email={invite.email} attempt={attempt} />}
+        </Steps>
       ) : (
         <AccountForm
           email={invite.email}

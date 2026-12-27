@@ -30,7 +30,7 @@ const test = (file, n, url) =>
     });
   });
 async function run(file, n) {
-  const port = String(7441 + n);
+  const port = String(7440 + n);
   const url = `http://localhost:${port}`;
   if (ready) {
     // Plain HTTP is only accepted from this same machine, so each server is reached through a local port.

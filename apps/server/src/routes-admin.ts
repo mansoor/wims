@@ -153,6 +153,7 @@ export function adminRoutes(app: FastifyInstance, d: Deps) {
         .all()
         .map((x) => [x.id, x.n]),
     );
+    const secured = auth.twoStep.everyone();
     return db
       .select({ user: s.user, info: s.accounts })
       .from(s.accounts)
@@ -165,6 +166,7 @@ export function adminRoutes(app: FastifyInstance, d: Deps) {
         email: user.email,
         isAdmin: info.isAdmin,
         disabled: info.disabled,
+        twoStep: secured.has(user.id),
         workspaces: spaces.get(user.id) ?? 0,
         lastUsed: seen.get(user.id) ? +seen.get(user.id)! : null,
         me: user.id === who.userId,

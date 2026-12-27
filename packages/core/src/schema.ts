@@ -329,6 +329,26 @@ export const packingEntries = sqliteTable(
   (x) => [index('packing_entries_list').on(x.listId)],
 );
 
+/** What people tell each other about an item or a place. */ // MEM-7
+export const comments = sqliteTable(
+  'comments',
+  {
+    id: id(),
+    workspaceId: text('workspace_id').notNull(),
+    /** One of these two is set. */
+    itemId: text('item_id'),
+    placeId: text('place_id'),
+    text: text('text').notNull(),
+    /** Who was named, and got a message. */
+    toUserIds: json<string[]>('to_user_ids').notNull().default([]),
+    createdBy: text('created_by').notNull(),
+    createdAt: integer('created_at').notNull(),
+    deletedAt: integer('deleted_at'),
+    rev: rev(),
+  },
+  (x) => [index('comments_item').on(x.itemId), index('comments_place').on(x.placeId), index('comments_rev').on(x.workspaceId, x.rev)],
+);
+
 export type ScanStatus = 'draft' | 'queued' | 'working' | 'ready' | 'failed' | 'accepted' | 'discarded';
 /** One thing found in a photo, before anyone has confirmed it. */
 export type ItemSuggestion = {
@@ -431,9 +451,15 @@ export type NoticeType =
   | 'invited'
   | 'password_changed'
   | 'email_changed'
+  | 'password_set'
+  | 'two_step_on'
+  | 'two_step_off'
+  | 'recovery_used'
+  | 'comment'
   | 'backup_old';
 export type NoticeData = {
   itemId?: string;
+  placeId?: string;
   itemName?: string;
   fromUserId?: string;
   fromName?: string;
@@ -484,6 +510,7 @@ export const workspaceTables = {
   loans,
   packingLists,
   packingEntries,
+  comments,
   scans,
 } as const;
 
@@ -499,4 +526,5 @@ export type Loan = typeof loans.$inferSelect;
 export type Transfer = typeof transfers.$inferSelect;
 export type Scan = typeof scans.$inferSelect;
 export type Conflict = typeof conflicts.$inferSelect;
+export type Comment = typeof comments.$inferSelect;
 export type Notice = typeof notices.$inferSelect;

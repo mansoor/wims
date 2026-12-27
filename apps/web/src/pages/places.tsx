@@ -14,6 +14,7 @@ import {
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { addPhoto, canEdit, change, newId, useAction, useRead } from '../api';
+import { Comments } from '../comments';
 import { FixOutlines } from '../outlines';
 import { Page } from '../page';
 import { PlaceField, PlacePicker, type Picked } from '../picker';
@@ -448,6 +449,9 @@ function ThisPlace({ place, edits, canSend, showItems }: { place: Place; edits: 
           </li>
         )}
       </ul>
+      <div style={{ padding: 20 }}>
+        <Comments on={{ placeId: place.id }} edits={edits} />
+      </div>
       {open === 'edit' && <PlaceForm workspaceId={place.workspaceId} parent={null} edit={place} onClose={() => setOpen(null)} />}
       {open === 'move' && (
         <PlacePicker

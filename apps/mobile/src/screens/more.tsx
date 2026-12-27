@@ -144,7 +144,13 @@ export function ConflictSheet() {
   );
 }
 const leadsTo = (n: Notice): Href | null =>
-  n.type === 'transfer_arriving' || n.type === 'transfer_arrived' ? '/transfer' : n.data.itemId ? `/item/${n.data.itemId as string}` : null;
+  n.type === 'transfer_arriving' || n.type === 'transfer_arrived'
+    ? '/transfer'
+    : n.data.itemId
+      ? `/item/${n.data.itemId as string}`
+      : n.data.placeId
+        ? `/place/${n.data.placeId}`
+        : null;
 
 // MEM-5, AUD-10
 export function Messages() {

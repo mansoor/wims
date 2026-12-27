@@ -19,6 +19,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, Share, View } from 'react-native';
 import { newId } from '../ids';
 import { PhotoBtn, Select } from '../parts';
+import { GivePassword } from './security';
 import { usePhoto } from '../photo';
 import { app, useAction, useRead, useSpace, type Space } from '../state';
 import { Btn, Check, Choice, Field, Icon, Line, Muted, Outcome, Row, Rows, Screen, Section, Sheet, Txt, useForm } from '../ui';
@@ -138,6 +139,10 @@ export function Workspace() {
   const members = useRead('member.list', { workspaceId: space.id }).data ?? [];
   const deleted = useRead('workspace.list', {}).data?.deleted ?? [];
   const invites = useFetch<{ id: string; email: string; role: Role; expiresAt: number }[]>(`/workspaces/${space.id}/invitations`, owns);
+  // MEM-6
+  const accounts = useFetch<{ userId: string; twoStep: boolean; canReset: boolean }[]>(`/workspaces/${space.id}/accounts`, owns);
+  const account = (userId?: string) => accounts.data?.find((a) => a.userId === userId);
+  const [giving, setGiving] = useState<{ userId: string; name: string } | null>(null);
   const act = useAction();
   const [open, setOpen] = useState<'edit' | 'invite' | 'delete' | 'leave' | null>(null);
   const [who, setWho] = useState<(typeof members)[number] | null>(null);
@@ -177,7 +182,7 @@ export function Workspace() {
             <Row
               key={m.userId}
               title={m.me ? t('{name} (you)', { name: m.name }) : m.name}
-              lines={roleExplained(m.role)}
+              lines={[roleExplained(m.role), account(m.userId)?.twoStep && t('Two-step sign-in is on')].filter(Boolean).join('. ')}
               onPress={owns ? () => setWho(m) : undefined}
             />
           ))}
@@ -261,6 +266,9 @@ export function Workspace() {
           <Outcome act={act} />
           {!who.me && (
             <>
+              {account(who.userId) && (
+                <Btn onPress={() => (setGiving(who), close())}>{t('Give {name} a new password', { name: who.name })}</Btn>
+              )}
               <Muted>
                 {t('{name} loses access to {place}. It is also cleared from their phone the next time it connects.', {
                   name: who.name,
@@ -279,6 +287,15 @@ export function Workspace() {
             </>
           )}
         </Sheet>
+      )}
+      {giving && (
+        <GivePassword
+          me={me}
+          name={giving.name}
+          url={`/workspaces/${space.id}/members/${giving.userId}/password`}
+          blocked={!account(giving.userId)?.canReset}
+          onClose={() => setGiving(null)}
+        />
       )}
       {open === 'invite' && <Invite onClose={() => (close(), void invites.again())} />}
       {open === 'delete' && <DeleteWorkspace onClose={close} onDone={() => router.dismissTo('/')} />}

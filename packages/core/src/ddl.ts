@@ -17,6 +17,7 @@ export const syncedTables: SQLiteTable[] = [
   s.transferEntries,
   s.packingLists,
   s.packingEntries,
+  s.comments,
   s.scans,
   s.conflicts,
   s.notices,

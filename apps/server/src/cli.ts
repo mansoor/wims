@@ -16,6 +16,7 @@ const help = `Commands:
   restore <file>         Check a backup and use it at the next start
   reset-password <email> Make a one-time code to choose a new password
   make-admin <email>     Give someone admin rights
+  two-step-off <email>   Let someone in with only a password, after they lost their phone
   sample                 Add a made-up family, on an empty server only`;
 
 async function withServer<T>(work: (d: Awaited<ReturnType<typeof buildApp>>['deps']) => Promise<T> | T) {
@@ -56,6 +57,9 @@ try {
         .run();
       console.log('Done.');
     });
+  } else if (command === 'two-step-off') {
+    // ACC-13: for an admin who lost the phone and the recovery codes.
+    await withServer((d) => console.log(d.auth.twoStep.off(theUser(d).id) ? 'Done.' : 'It was not on.'));
   } else if (command === 'sample') {
     const password = process.env.WIMS_SAMPLE_PASSWORD;
     if (!password) throw new Error('Set WIMS_SAMPLE_PASSWORD first.');

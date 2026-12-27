@@ -90,19 +90,80 @@ export function Setup() {
   );
 }
 
-// WEB-1
-function SignInForm({ email = '', done }: { email?: string; done: () => unknown }) {
-  const f = useForm({ email, password: '' });
+type Step = { code: 'second_step' | 'new_password'; ticket: string };
+type Attempt = (work: () => Promise<unknown>) => Promise<void>;
+/** Signing in, and what the server may ask for after that: a code, or a password of one's own. */ // ACC-13, ACC-14
+function Steps({ done, start = null, children }: { done: () => unknown; start?: Step | null; children: (attempt: Attempt) => ReactNode }) {
+  const [step, setStep] = useState(start);
+  const attempt: Attempt = async (work) => {
+    try {
+      await work();
+    } catch (e) {
+      if (!(e instanceof AppError) || (e.code !== 'second_step' && e.code !== 'new_password')) throw e;
+      return setStep({ code: e.code, ticket: String(e.data?.ticket) });
+    }
+    await done();
+  };
+  if (!step) return children(attempt);
+  const Next = step.code === 'second_step' ? SecondStep : OwnPassword;
+  return (
+    <>
+      <Next key={step.ticket} ticket={step.ticket} attempt={attempt} />
+      <Button kind="text" onClick={() => setStep(null)}>
+        {t('Start again')}
+      </Button>
+    </>
+  );
+}
+function SecondStep({ ticket, attempt }: { ticket: string; attempt: Attempt }) {
+  const f = useForm({ code: '' });
+  const act = useAction();
+  return (
+    <Form onSubmit={() => void act.run(() => attempt(() => call('POST', '/auth/second', { ticket, code: f.values.code })))}>
+      <Field
+        label={t('Code from your authenticator app')}
+        autoComplete="one-time-code"
+        autoCapitalize="none"
+        spellCheck={false}
+        autoFocus
+        hint={t('Lost your phone? Type one of your recovery codes instead. If you have none, ask the server admin.')}
+        error={fieldError(act, 'code')}
+        {...f.bind('code')}
+      />
+      <RestOfError act={act} />
+      <Button type="submit" kind="primary" busy={act.busy}>
+        {t('Continue')}
+      </Button>
+    </Form>
+  );
+}
+function OwnPassword({ ticket, attempt }: { ticket: string; attempt: Attempt }) {
+  const f = useForm({ password: '', again: '' });
   const act = useAction();
   return (
     <Form
       onSubmit={() =>
         void act.run(async () => {
-          await call('POST', '/auth/sign-in', f.values);
-          await done();
+          samePasswords(f.values.password, f.values.again);
+          await attempt(() => call('POST', '/auth/new-password', { ticket, password: f.values.password }));
         })
       }
     >
+      <p>{t('Someone gave you this password. Choose your own now, so that only you know it.')}</p>
+      <NewPassword bind={f.bind} act={act} label={t('New password')} />
+      <RestOfError act={act} />
+      <Button type="submit" kind="primary" busy={act.busy}>
+        {t('Save and sign in')}
+      </Button>
+    </Form>
+  );
+}
+// WEB-1
+function SignInForm({ email = '', attempt }: { email?: string; attempt: Attempt }) {
+  const f = useForm({ email, password: '' });
+  const act = useAction();
+  return (
+    <Form onSubmit={() => void act.run(() => attempt(() => call('POST', '/auth/sign-in', f.values)))}>
       <Field label={t('Email')} type="email" autoComplete="username" autoFocus={!email} {...f.bind('email')} />
       <Field label={t('Password')} type="password" autoComplete="current-password" {...f.bind('password')} />
       <ErrorNote error={act.error} />
@@ -114,8 +175,22 @@ function SignInForm({ email = '', done }: { email?: string; done: () => unknown 
 }
 export function SignIn({ state }: { state: ServerState }) {
   const failed = new URLSearchParams(location.search).get('signin-error');
+  // The family's sign-in server said yes, and the code comes next.
+  const [ticket] = useState(() => /^#second=([\w-]+)$/.exec(location.hash)?.[1]);
+  useEffect(() => {
+    if (ticket) history.replaceState(history.state, '', location.pathname);
+  }, [ticket]);
   return (
     <Welcome title={t('Sign in')}>
+      <Steps done={refresh} start={ticket ? { code: 'second_step', ticket } : null}>
+        {(attempt) => <FirstStep state={state} failed={failed} attempt={attempt} />}
+      </Steps>
+    </Welcome>
+  );
+}
+function FirstStep({ state, failed, attempt }: { state: ServerState; failed: string | null; attempt: Attempt }) {
+  return (
+    <>
       {failed && (
         <ErrorNote
           error={{
@@ -123,7 +198,7 @@ export function SignIn({ state }: { state: ServerState }) {
           }}
         />
       )}
-      <SignInForm done={refresh} />
+      <SignInForm attempt={attempt} />
       {state.familySignIn && (
         <a className="btn outline" href="/api/auth/family">
           {state.familySignIn}
@@ -135,7 +210,7 @@ export function SignIn({ state }: { state: ServerState }) {
       ) : (
         <p className="hint">{t('No account yet? Ask someone in the family for an invitation.')}</p>
       )}
-    </Welcome>
+    </>
   );
 }
 function AccountForm({
@@ -351,7 +426,7 @@ export function Join({ me }: { me: Me | null; state: ServerState }) {
         </>
       ) : signIn ? (
         <>
-          <SignInForm email={invite.email} done={accept} />
+          <Steps done={accept}>{(attempt) => <SignInForm email={invite.email} attempt={attempt} />}</Steps>
           <Button kind="text" onClick={() => setSignIn(false)}>
             {t('Create a new account instead')}
           </Button>

@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { commentCommands } from './commands-comments';
 import { itemCommands } from './commands-items';
 import { loanCommands } from './commands-loans';
 import { placeCommands } from './commands-places';
@@ -8,7 +9,15 @@ import { workspaceCommands } from './commands-workspaces';
 import type { Def } from './engine';
 import { queries } from './queries';
 
-export const commands = { ...workspaceCommands, ...placeCommands, ...itemCommands, ...loanCommands, ...transferCommands, ...scanCommands };
+export const commands = {
+  ...workspaceCommands,
+  ...placeCommands,
+  ...itemCommands,
+  ...loanCommands,
+  ...transferCommands,
+  ...scanCommands,
+  ...commentCommands,
+};
 export { queries };
 export type Commands = typeof commands;
 export type Queries = typeof queries;

@@ -7,6 +7,7 @@ import { API_LEVEL, AppError, MIN_APP_API_LEVEL, t } from '@wims/core';
 import type { ServerDb } from './db';
 import type { Keys } from './keys';
 import * as s from './schema';
+import { TwoStep } from './two-step';
 
 export const COOKIE = 'home_session';
 const DAYS = 90;
@@ -19,11 +20,13 @@ export const cleanEmail = (e: string) => e.trim().toLowerCase();
 /** Accounts and sessions. The library keeps passwords and sessions; the family's own rules are added here. */
 export class Auth {
   readonly lib;
+  readonly twoStep: TwoStep;
   private dummyHash: Promise<string>;
   constructor(
     readonly db: ServerDb,
     readonly keys: Keys,
   ) {
+    this.twoStep = new TwoStep(db, keys);
     this.lib = betterAuth({
       baseURL: 'http://localhost',
       secret: keys.authSecret,
@@ -107,7 +110,8 @@ export class Auth {
       .from(s.account)
       .where(and(eq(s.account.userId, userId), eq(s.account.providerId, 'credential')))
       .get();
-  async setPassword(userId: string, password: string) {
+  /** `mustChange` marks a password that someone else chose. */ // ACC-14
+  async setPassword(userId: string, password: string, mustChange = false) {
     const hash = await (await this.lib.$context).password.hash(password);
     const now = new Date();
     const where = and(eq(s.account.userId, userId), eq(s.account.providerId, 'credential'));
@@ -118,6 +122,7 @@ export class Auth {
         .insert(s.account)
         .values({ id: newId(), userId, accountId: userId, providerId: 'credential', password: hash, createdAt: now, updatedAt: now })
         .run();
+    this.db.update(s.accounts).set({ mustChange }).where(eq(s.accounts.userId, userId)).run();
   }
 
   // --- Sessions ---
@@ -184,7 +189,12 @@ export class Auth {
   }
 
   // --- Links and codes that work once --- // ACC-6
-  makeToken(kind: 'reset' | 'code' | 'verify' | 'email' | 'family', userId: string, minutes: number, data = ''): string {
+  makeToken(
+    kind: 'reset' | 'code' | 'verify' | 'email' | 'family' | 'second' | 'new-password',
+    userId: string,
+    minutes: number,
+    data = '',
+  ): string {
     // Letters and digits that are hard to mix up when read aloud.
     const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
     const token = kind === 'code' ? Array.from(randomBytes(10), (b) => alphabet[b % 31]).join('') : newToken();

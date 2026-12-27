@@ -2,6 +2,7 @@ import { createHash, createSign, generateKeyPairSync, randomBytes } from 'node:c
 import { createServer, type Server as Http } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { codeAt, stepNow } from '../src/two-step';
 import { household, PASSWORD, type Client, type Server } from './server';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -141,6 +142,25 @@ describe('ACC-11 the family’s own sign-in server', () => {
     expect((await r.c.get('/api/me')).body.id).toBe(sam.me!.id);
     const later = await visit({ sub: 'sam-1', email: 'sam.new@example.test', email_verified: true });
     expect((await later.c.get('/api/me')).body.id).toBe(sam.me!.id);
+  });
+  it('ACC-13 asks for the code from the authenticator app too, in a browser and on a phone', async () => {
+    const me = server.client('127.0.0.1');
+    await me.ok(me.signIn('sam@example.test'));
+    const { secret } = await me.ok(me.post('/api/me/two-step/start', { current: PASSWORD }));
+    await me.ok(me.post('/api/me/two-step/confirm', { code: codeAt(secret, stepNow()) }));
+    const again = () => server.db.$client.prepare('UPDATE two_step SET last_step = 0').run();
+    again();
+    const r = await visit({ sub: 'sam-1' });
+    expect([r.end.startsWith('/#second='), r.c.cookie]).toEqual([true, '']);
+    await r.c.ok(r.c.post('/api/auth/second', { ticket: r.end.split('=')[1], code: codeAt(secret, stepNow()) }));
+    expect((await r.c.get('/api/me')).body.id).toBe(sam.me!.id);
+    again();
+    const verifier = randomBytes(32).toString('hex');
+    const phone = await visit({ sub: 'sam-1' }, { app: createHash('sha256').update(verifier).digest('hex') });
+    const code = new URLSearchParams(phone.end.split('?')[1]).get('code');
+    const swap = await phone.c.post('/api/auth/family/token', { code, verifier }, { 'x-client': 'app' });
+    expect([swap.code, swap.body.token]).toEqual(['second_step', undefined]);
+    server.db.$client.prepare('DELETE FROM two_step').run();
   });
   it('uses a known address for the way back, whatever name the browser claims', async () => {
     const r = await visit({ sub: 'sam-1' }, { host: 'evil.example.test' });

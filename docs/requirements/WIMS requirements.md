@@ -300,6 +300,8 @@ A lookup shows interest, not proof that the person took the item, so the app say
 | ACC-10 | The user can delete the account in the app. A sole owner must first hand over or delete each workspace. | Must |
 | ACC-11 | The user can sign in through the family’s own OpenID Connect sign-in server. | Should |
 | ACC-12 | The app can be locked with Face ID or fingerprint. | Should |
+| ACC-13 | A user can turn on two-step sign-in: after the password, the server asks for a code from an authenticator app. Recovery codes work once each when the phone is lost. The server admin can turn it off for someone who is locked out. | Must |
+| ACC-14 | A password that someone else set can be marked as temporary. The person must then choose their own before they get in. | Must |
 
 ### Members and notifications
 
@@ -310,6 +312,8 @@ A lookup shows interest, not proof that the person took the item, so the app say
 | MEM-3 | Every workspace always has at least one owner. | Must |
 | MEM-4 | An activity list shows who added, moved, lent or deleted what. | Must |
 | MEM-5 | Loan reminders are scheduled on each phone, so they need no push service. Invitations and arriving transfers appear inside the app. Each type can be turned off. | Must |
+| MEM-6 | An owner can give a member a new password, if the member belongs to no workspace the owner doesn’t own and isn’t a server admin. The member is told. | Must |
+| MEM-7 | Members can leave comments on an item or place, and name people who then get a message in the app. The writer or an owner can delete a comment. | Must |
 
 ### Web app
 

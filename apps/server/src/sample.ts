@@ -314,6 +314,11 @@ export async function addSampleData(d: Deps, password: string) {
   as('Priya', ago(24, 18, 30))('item.event', { id: drill, type: 'put_back' });
   as('Priya', ago(24, 18, 32))('item.event', { id: drill, type: 'found' });
   as('Sam', ago(3, 16, 10))('item.event', { id: drill, type: 'looked' });
+  as('Priya', ago(24, 18, 35))('comment.add', {
+    id: newId(),
+    itemId: drill,
+    text: 'Both batteries are charged. The small bits are in the lid.',
+  });
   as('Maya', ago(5, 10))('item.event', { id: ladder, type: 'looked' });
   as('Maya', ago(19, 9))('item.event', { id: tent, type: 'looked' });
   as('Priya', ago(19, 10))('item.event', { id: lamp, type: 'looked' });

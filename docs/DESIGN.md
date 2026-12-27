@@ -59,10 +59,11 @@ Both apps: Button (primary, outline, quiet, danger, highlight), Field, Card with
 - **Server address** (phone): "Where is your WIMS server?", one address field, "Scan the code instead", and a plain explanation of the local network question. After connecting: server name, and both addresses with a tick or a reason.
 - **Sign in**: email, password, Sign in, "Forgot password?", and the family sign-in button if set up.
 - **Accept invitation**: who invited you, the workspaces and roles, then name, email and password, or "Sign in to accept".
+- **Second step**: code from the authenticator app, or a recovery code. **Own password**: new password twice, when someone else set the old one.
 - **Forgot password**: email field, then always "If that address has an account, a link is on its way." Below: "I have a one-time code".
 - **One-time code**: email, code, new password twice.
 - **Change password**: current, new, new again. Says other devices will be signed out.
-- **Account**: name, email, change password, devices (each with a Sign out button), notifications, app lock (phone), delete account.
+- **Account**: name, email, change password, two-step sign-in, devices (each with a Sign out button), notifications, app lock (phone), delete account.
 - **Delete account**: lists workspaces where you are the only owner, each with "Hand over" or "Delete". Then type your password to confirm.
 - **Members**: list with role, change role, remove; pending invitations; "Invite someone" with email (optional), workspaces, role, and a link to share.
 - **Workspace form**: name, type, address, color, icon. Delete opens a warning with item, loan and arriving-transfer counts.

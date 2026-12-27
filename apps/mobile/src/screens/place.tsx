@@ -18,6 +18,7 @@ import { create } from 'qrcode';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { Comments } from '../comments';
 import { FixOutlines, OutlineSheet } from '../draw';
 import { newId } from '../ids';
 import { Chip, ItemLine, PhotoBtn, PlaceField, PlacePicker, Select, SuggestField, type Picked } from '../parts';
@@ -186,6 +187,7 @@ function PlaceView({ place }: { place: Place }) {
           </Btn>
         )}
       </Section>
+      <Comments on={{ placeId: place.id }} edits={canEdit(role)} />
       {canEdit(role) && <PlaceHistory id={place.id} />}
       <Btn icon="qr" onPress={() => setOpen('label')}>
         {t('Label')}

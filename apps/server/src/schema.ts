@@ -67,8 +67,23 @@ export const accounts = sqliteTable('accounts', {
   userId: text('user_id').primaryKey(),
   isAdmin: flag('is_admin').notNull().default(false),
   disabled: flag('disabled').notNull().default(false),
+  /** Someone else chose the password, so it only opens the page to choose another. */ // ACC-14
+  mustChange: flag('must_change').notNull().default(false),
   prefs: text('prefs', { mode: 'json' }).$type<Partial<Prefs>>().notNull().default({}),
   createdAt: integer('created_at').notNull(),
+});
+
+/** Two-step sign-in. The secret is encrypted with a key kept outside the database, and codes are only hashes. */ // ACC-13
+export const twoStep = sqliteTable('two_step', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  secret: text('secret').notNull(),
+  /** Null until the first code was typed. */
+  onSince: integer('on_since'),
+  /** The latest half minute whose code was used. */
+  lastStep: integer('last_step').notNull().default(0),
+  codes: text('codes', { mode: 'json' }).$type<string[]>().notNull().default([]),
 });
 
 export type Grant = { workspaceId: string; role: Role };
@@ -95,7 +110,7 @@ export const oneTimeTokens = sqliteTable(
   'one_time_tokens',
   {
     id: text('id').primaryKey(),
-    kind: text('kind').$type<'reset' | 'code' | 'verify' | 'email' | 'family'>().notNull(),
+    kind: text('kind').$type<'reset' | 'code' | 'verify' | 'email' | 'family' | 'second' | 'new-password'>().notNull(),
     tokenHash: text('token_hash').notNull(),
     userId: text('user_id').notNull(),
     data: text('data').notNull().default(''),

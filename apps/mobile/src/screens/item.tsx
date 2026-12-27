@@ -19,6 +19,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useAi } from '../ai';
+import { Comments } from '../comments';
 import { OutlineSheet } from '../draw';
 import { newId } from '../ids';
 import { LendSheet, MoveItems, PhotoBtn, PhotoStrip, PlaceField, SuggestField, type Picked } from '../parts';
@@ -187,6 +188,7 @@ function ItemView({ item }: { item: Item }) {
           {item.free > 0 && <Btn onPress={() => setOpen('lend')}>{t('Lend')}</Btn>}
         </Foot>
       )}
+      <Comments on={{ itemId: item.id }} edits={edits} />
       {edits && <History id={item.id} />}
       <Details item={item} edits={edits} />
       {here && spaces.filter((s) => canEdit(s.role)).length > 1 && (

@@ -20,6 +20,7 @@ import { useNavigate } from 'react-router';
 import { addPhoto, cache, call, change, newId, photoUrl, useAction, useGet, useRead, type Space } from '../api';
 import { Page } from '../page';
 import { useSpace } from '../space';
+import { GivePassword } from './security';
 import {
   Button,
   Check,
@@ -141,6 +142,10 @@ function Workspace() {
   const { space, owns, me, spaces } = useSpace();
   const members = useRead('member.list', { workspaceId: space.id });
   const invites = useGet<{ id: string; email: string; role: Role; expiresAt: number }[]>(`/workspaces/${space.id}/invitations`, owns);
+  // MEM-6
+  const accounts = useGet<{ userId: string; twoStep: boolean; canReset: boolean }[]>(`/workspaces/${space.id}/accounts`, owns);
+  const account = (userId: string) => accounts.data?.find((a) => a.userId === userId);
+  const [giving, setGiving] = useState<{ userId: string; name: string } | null>(null);
   const all = useRead('workspace.list', {});
   const act = useAction();
   const [open, setOpen] = useState<'edit' | 'invite' | 'delete' | 'leave' | 'phone' | null>(null);
@@ -197,6 +202,7 @@ function Workspace() {
                   <span className="body">
                     <b>{m.me ? t('{name} (you)', { name: m.name }) : m.name}</b>
                     <small>{roleExplained(m.role)}</small>
+                    {account(m.userId)?.twoStep && <small>{t('Two-step sign-in is on')}</small>}
                   </span>
                   {owns && (
                     <Select
@@ -213,6 +219,11 @@ function Workspace() {
                         </option>
                       ))}
                     </Select>
+                  )}
+                  {owns && !m.me && account(m.userId) && (
+                    <Button saves aria-label={t('New password for {name}', { name: m.name })} onClick={() => setGiving(m)}>
+                      {t('New password')}
+                    </Button>
                   )}
                   {owns && !m.me && (
                     <Button saves aria-label={t('Remove {name}', { name: m.name })} onClick={() => setRemoving(m)}>
@@ -294,6 +305,15 @@ function Workspace() {
             onFiles={([file]) => void act.run(() => addPhoto(space.id, 'cover', space.id, file!))}
           />
         </Dialog>
+      )}
+      {giving && (
+        <GivePassword
+          me={me}
+          name={giving.name}
+          url={`/workspaces/${space.id}/members/${giving.userId}/password`}
+          blocked={!account(giving.userId)?.canReset}
+          onClose={() => setGiving(null)}
+        />
       )}
       {open === 'invite' && <Invite onClose={() => (setOpen(null), void invites.refetch())} />}
       {open === 'delete' && <DeleteWorkspace onClose={() => setOpen(null)} />}

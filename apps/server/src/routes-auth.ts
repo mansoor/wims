@@ -8,6 +8,7 @@ import { email, parse, password, personName } from './parse';
 import { checkPassword } from './passwords';
 import { familyRoutes } from './routes-family';
 import * as s from './schema';
+import { temporaryPassword } from './two-step';
 
 const DAY = 86_400_000;
 const roleWord = (r: Role) => (r === 'owner' ? t('owner') : r === 'member' ? t('member') : t('viewer'));
@@ -25,6 +26,26 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
     auth.setCookie(req, reply, token);
     return { me: me(userId) };
   };
+  /**
+   * What still stands between a proven person and a session. Until all of it is done there is no session at all,
+   * only a ticket that is good for the next step.
+   */ // ACC-13, ACC-14
+  const letIn = async (
+    req: Req,
+    reply: Parameters<Deps['auth']['setCookie']>[1],
+    userId: string,
+    o: { byPassword?: boolean; second?: boolean } = {},
+  ) => {
+    if (!o.second && auth.twoStep.isOn(userId))
+      throw new AppError('second_step', t('Type the code from your authenticator app. If you can’t type it here, update this app.'), {
+        ticket: auth.makeToken('second', userId, 10, o.byPassword ? 'password' : ''),
+      });
+    if (o.byPassword && auth.info(userId)!.mustChange)
+      throw new AppError('new_password', t('Choose your own password first. If you can’t do that here, use the web app.'), {
+        ticket: auth.makeToken('new-password', userId, 15),
+      });
+    return signedIn(req, reply, userId);
+  };
   const me = (userId: string) => {
     const user = auth.user(userId)!;
     const info = auth.info(userId)!;
@@ -35,6 +56,7 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
       emailVerified: user.emailVerified,
       isAdmin: info.isAdmin,
       hasPassword: auth.hasPassword(userId),
+      twoStep: auth.twoStep.about(userId),
       family: familyOf(userId),
       prefs: { ...defaultPrefs, lastWorkspaceId: null, aiConsent: '', ...info.prefs },
       emailOn: settings.emailOn,
@@ -56,9 +78,9 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
     return { label: label || t('Family sign-in'), connected: !!row };
   };
   /** Tells the person inside the app, and by email if it is set up. */ // ACC-7
-  const tellPerson = (userId: string, type: 'password_changed' | 'email_changed', to: string, line: string) => {
+  const tellPerson = (userId: string, type: s.NoticeType, to: string, line: string, fromName?: string) => {
     db.insert(s.notices)
-      .values({ id: newId(), userId, type, data: { email: auth.user(userId)!.email }, createdAt: Date.now() })
+      .values({ id: newId(), userId, type, data: { email: auth.user(userId)!.email, fromName }, createdAt: Date.now() })
       .run();
     mail(to, line, [line, t('If this wasn’t you, reset your password now and tell the server admin.')]);
   };
@@ -118,6 +140,52 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
     if (!ok || !user) throw new AppError('unauthorized', t('That email and password don’t match.'));
     if (auth.info(user.id)?.disabled) throw new AppError('forbidden', t('This account is turned off. Ask the server admin.'));
     throttle.clear('sign-in', a.email, req.ip);
+    return letIn(req, reply, user.id, { byPassword: true });
+  });
+  const tooLate = () => new AppError('unauthorized', t('That took too long. Please sign in again.'));
+  /** The code after the password, or a recovery code. */ // ACC-13
+  app.post('/api/auth/second', async (req: Req, reply) => {
+    const a = parse(z.object({ ticket: z.string().max(100), code: z.string().max(40) }), req.body);
+    throttle.check('second', '', req.ip);
+    const row = auth.findToken(['second'], a.ticket);
+    if (!row || auth.info(row.userId)?.disabled) {
+      throttle.fail('second', '', req.ip);
+      throw tooLate();
+    }
+    throttle.begin('second', row.userId, req.ip);
+    const how = auth.twoStep.check(row.userId, a.code);
+    if (!how) {
+      // After a few wrong codes the password is asked again.
+      if (row.attempts >= 4) auth.useToken(row.id);
+      db.update(s.oneTimeTokens)
+        .set({ attempts: row.attempts + 1 })
+        .where(eq(s.oneTimeTokens.id, row.id))
+        .run();
+      throw wrongCode();
+    }
+    if (!auth.useToken(row.id)) throw tooLate();
+    throttle.clear('second', row.userId, req.ip);
+    if (how === 'recovery') tellPerson(row.userId, 'recovery_used', auth.user(row.userId)!.email, t('A recovery code was used to sign in'));
+    return letIn(req, reply, row.userId, { byPassword: row.data === 'password', second: true });
+  });
+  /** Replaces a password that someone else chose. */ // ACC-14
+  app.post('/api/auth/new-password', async (req: Req, reply) => {
+    const a = parse(z.object({ ticket: z.string().max(100), password }), req.body);
+    throttle.check('new-password', '', req.ip);
+    const row = auth.findToken(['new-password'], a.ticket);
+    if (!row || auth.info(row.userId)?.disabled) {
+      throttle.fail('new-password', '', req.ip);
+      throw tooLate();
+    }
+    const user = auth.user(row.userId)!;
+    await checkPassword(a.password, [user.name, user.email.split('@')[0]!], d.leaked);
+    if (await auth.passwordMatches(user.id, a.password))
+      throw new AppError('invalid', t('That is the password you were given. Please choose another.'), { field: 'password' });
+    if (!auth.useToken(row.id)) throw tooLate();
+    await auth.setPassword(user.id, a.password);
+    auth.endSessions(user.id);
+    auth.dropTokens(user.id);
+    tellPerson(user.id, 'password_changed', user.email, t('Your password was changed'));
     return signedIn(req, reply, user.id);
   });
   app.post('/api/auth/sign-out', (req: Req, reply) => {
@@ -227,6 +295,121 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
     if (await auth.passwordMatches(who.userId, value)) return throttle.clear('confirm', who.userId, ip);
     throw new AppError('invalid', t('That isn’t your current password.'), { field: 'current' });
   };
+  /** The password, or a fresh sign-in where there is none. */
+  const confirmPerson = async (who: SignedIn, current: string, ip: string) =>
+    auth.hasPassword(who.userId) ? confirmPassword(who, current, ip) : needFreshSession(who);
+
+  // --- Two-step sign-in --- // ACC-13
+  const wrongCode = () =>
+    new AppError('invalid', t('That code isn’t right, or was used already. Wait for the next one and try again.'), { field: 'code' });
+  const confirmCode = (who: SignedIn, code: string, ip: string) => {
+    throttle.begin('second', who.userId, ip);
+    if (!auth.twoStep.check(who.userId, code)) throw wrongCode();
+    throttle.clear('second', who.userId, ip);
+  };
+  const currentAndCode = z.object({ current: z.string().max(200).default(''), code: z.string().max(40).default('') });
+  app.post('/api/me/two-step/start', async (req: Req) => {
+    const who = auth.requireUser(req);
+    const a = parse(currentAndCode, req.body);
+    await confirmPerson(who, a.current, req.ip);
+    if (auth.twoStep.isOn(who.userId)) throw invalid(t('Two-step sign-in is already on.'));
+    return auth.twoStep.start(who.userId, who.email);
+  });
+  app.post('/api/me/two-step/confirm', (req: Req) => {
+    const who = auth.requireUser(req);
+    const a = parse(currentAndCode, req.body);
+    throttle.begin('second', who.userId, req.ip);
+    const codes = auth.twoStep.confirm(who.userId, a.code);
+    if (!codes) throw wrongCode();
+    throttle.clear('second', who.userId, req.ip);
+    // Whoever was already in with only the password has to come back with a code.
+    auth.endSessions(who.userId, who.sessionId);
+    tellPerson(who.userId, 'two_step_on', who.email, t('Two-step sign-in was turned on'));
+    return { codes };
+  });
+  app.post('/api/me/two-step/codes', async (req: Req) => {
+    const who = auth.requireUser(req);
+    const a = parse(currentAndCode, req.body);
+    await confirmPerson(who, a.current, req.ip);
+    confirmCode(who, a.code, req.ip);
+    return { codes: auth.twoStep.newCodes(who.userId) };
+  });
+  app.post('/api/me/two-step/off', async (req: Req) => {
+    const who = auth.requireUser(req);
+    const a = parse(currentAndCode, req.body);
+    await confirmPerson(who, a.current, req.ip);
+    confirmCode(who, a.code, req.ip);
+    auth.twoStep.off(who.userId);
+    tellPerson(who.userId, 'two_step_off', who.email, t('Two-step sign-in was turned off'));
+    return { ok: true };
+  });
+  /** For someone who lost both the phone and the recovery codes. */
+  app.post('/api/admin/accounts/:id/two-step-off', async (req: Req) => {
+    const who = auth.requireAdmin(req);
+    const user = auth.user(req.params.id!);
+    if (!user || user.id === who.userId) throw notFound();
+    const a = parse(currentAndCode, req.body);
+    await confirmPerson(who, a.current, req.ip);
+    if (auth.twoStep.off(user.id)) tellPerson(user.id, 'two_step_off', user.email, t('Two-step sign-in was turned off'));
+    return { ok: true };
+  });
+
+  // --- A new password for someone else --- // MEM-6, ACC-14
+  /**
+   * Whoever sets a password can sign in with it. So an owner may do that only for someone whose every workspace the
+   * owner owns too. Otherwise inviting a person would be enough to take over their other workspaces. What is left is
+   * the member's own private places (LOC-8): they are told each time, and two-step sign-in keeps the owner out.
+   */
+  const mayReset = (ownerId: string, userId: string) => {
+    if (ownerId === userId || auth.info(userId)?.isAdmin) return false;
+    const owner = ctxFor(db, ownerId);
+    return db
+      .select({ id: s.memberships.workspaceId })
+      .from(s.memberships)
+      .where(and(eq(s.memberships.userId, userId), isNull(s.memberships.removedAt)))
+      .all()
+      .every((m) => owner.roleIn(m.id, true) === 'owner');
+  };
+  const givePassword = async (who: SignedIn, userId: string, mustChange: boolean) => {
+    const user = auth.user(userId)!;
+    const temporary = temporaryPassword();
+    await auth.setPassword(userId, temporary, mustChange);
+    auth.endSessions(userId);
+    auth.dropTokens(userId);
+    const by = auth.user(who.userId)!.name;
+    tellPerson(userId, 'password_set', user.email, t('{name} gave you a new password', { name: by }), by);
+    return { password: temporary, email: user.email };
+  };
+  const newPasswordBody = z.object({ current: z.string().max(200).default(''), mustChange: z.boolean().default(true) });
+  /** What only owners see about members. */
+  app.get('/api/workspaces/:workspaceId/accounts', (req: Req) => {
+    const who = auth.requireUser(req);
+    const ctx = ctxFor(db, who.userId);
+    ctx.need(req.params.workspaceId!, 'owner');
+    const secured = auth.twoStep.everyone();
+    return ctx
+      .membersOf(req.params.workspaceId!)
+      .map((m) => ({ userId: m.userId, twoStep: secured.has(m.userId), canReset: mayReset(who.userId, m.userId) }));
+  });
+  app.post('/api/workspaces/:workspaceId/members/:userId/password', async (req: Req) => {
+    const who = auth.requireUser(req);
+    const ctx = ctxFor(db, who.userId);
+    ctx.need(req.params.workspaceId!, 'owner');
+    const userId = req.params.userId!;
+    if (!ctx.membersOf(req.params.workspaceId!).some((m) => m.userId === userId)) throw notFound();
+    const a = parse(newPasswordBody, req.body);
+    await confirmPerson(who, a.current, req.ip);
+    if (!mayReset(who.userId, userId))
+      throw new AppError('forbidden', t('They also belong to a workspace you don’t own, or run the server. Ask the server admin.'));
+    return givePassword(who, userId, a.mustChange);
+  });
+  app.post('/api/admin/accounts/:id/password', async (req: Req) => {
+    const who = auth.requireAdmin(req);
+    if (req.params.id === who.userId || !auth.user(req.params.id!)) throw notFound();
+    const a = parse(newPasswordBody, req.body);
+    await confirmPerson(who, a.current, req.ip);
+    return givePassword(who, req.params.id!, a.mustChange);
+  });
   /** For someone signed in who forgot the current password. */ // ACC-4
   app.post('/api/me/reset-link', (req: Req) => {
     const who = auth.requireUser(req);
@@ -249,6 +432,7 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
             loans: z.boolean(),
             transfers: z.boolean(),
             invitations: z.boolean(),
+            comments: z.boolean(),
             lastWorkspaceId: f.id.nullable(),
             aiConsent: z.string().max(200),
           })
@@ -578,8 +762,8 @@ export function authRoutes(app: FastifyInstance, d: Deps) {
   });
 
   familyRoutes(app, d, {
-    signedIn,
-    confirm: async (who, current, ip) => (auth.hasPassword(who.userId) ? confirmPassword(who, current, ip) : needFreshSession(who)),
+    letIn,
+    confirm: confirmPerson,
     join,
     invited: (address) =>
       db

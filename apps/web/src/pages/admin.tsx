@@ -5,6 +5,7 @@ import { cache, call, useAction, useGet } from '../api';
 import { Page } from '../page';
 import { useSpace } from '../space';
 import { Button, Check, Choice, Dialog, ErrorNote, Field, Form, Icon, Load, Outcome, Select, toast, useForm } from '../ui';
+import { GivePassword, TurnOffFor } from './security';
 
 type Provider = 'none' | 'anthropic' | 'google' | 'openai' | 'compatible' | 'fake';
 type AiChoice = { provider: Provider; model: string; address: string };
@@ -509,6 +510,7 @@ type AccountRow = {
   email: string;
   isAdmin: boolean;
   disabled: boolean;
+  twoStep: boolean;
   workspaces: number;
   lastUsed: number | null;
   me: boolean;
@@ -517,7 +519,10 @@ const ACCOUNTS = '/admin/accounts';
 function Accounts() {
   const list = useGet<AccountRow[]>(ACCOUNTS);
   const act = useAction();
+  const { me } = useSpace();
   const [code, setCode] = useState<AccountRow | null>(null);
+  const [giving, setGiving] = useState<AccountRow | null>(null);
+  const [opening, setOpening] = useState<AccountRow | null>(null);
   const set = (a: AccountRow, body: object) =>
     void act.run(async () => {
       await call('PATCH', `${ACCOUNTS}/${a.id}`, body);
@@ -546,6 +551,7 @@ function Accounts() {
                       : a.lastUsed
                         ? t('Last used {when}', { when: whenInText(a.lastUsed) })
                         : t('Not signed in')}
+                    {a.twoStep && ` · ${t('Two-step sign-in is on')}`}
                   </small>
                 </span>
                 <span className="line">
@@ -554,6 +560,18 @@ function Accounts() {
                   </Button>
                   {!a.me && (
                     <>
+                      <Button saves aria-label={t('New password for {name}', { name: a.name })} onClick={() => setGiving(a)}>
+                        {t('New password')}
+                      </Button>
+                      {a.twoStep && (
+                        <Button
+                          saves
+                          aria-label={t('Turn off two-step sign-in for {name}', { name: a.name })}
+                          onClick={() => setOpening(a)}
+                        >
+                          {t('Turn off two-step sign-in')}
+                        </Button>
+                      )}
                       <Button
                         saves
                         busy={act.busy}
@@ -578,6 +596,15 @@ function Accounts() {
           </ul>
         )}
       </Load>
+      {giving && <GivePassword me={me} name={giving.name} url={`${ACCOUNTS}/${giving.id}/password`} onClose={() => setGiving(null)} />}
+      {opening && (
+        <TurnOffFor
+          me={me}
+          name={opening.name}
+          url={`${ACCOUNTS}/${opening.id}/two-step-off`}
+          onClose={() => (setOpening(null), void list.refetch())}
+        />
+      )}
       {code && <ResetCode who={code} onClose={() => setCode(null)} />}
     </section>
   );

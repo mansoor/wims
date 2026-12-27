@@ -16,6 +16,9 @@ export class FakeServer {
   /** Scans the phone asked suggestions for. */
   asked: string[] = [];
   signedOut = false;
+  /** What stands between the password and the session, in order. */
+  steps: ('second_step' | 'new_password')[] = [];
+  twoStep = { on: false, codesLeft: 0 };
   familySignIn = '';
   ai = { rooms: false, items: false, names: [] as string[], consent: '' };
   consent = '';
@@ -24,13 +27,19 @@ export class FakeServer {
       ...this.user,
       isAdmin: false,
       hasPassword: true,
-      prefs: { loans: true, transfers: true, invitations: true, lastWorkspaceId: 'ws-house0', aiConsent: this.consent },
+      twoStep: this.twoStep,
+      prefs: { loans: true, transfers: true, invitations: true, comments: true, lastWorkspaceId: 'ws-house0', aiConsent: this.consent },
       emailOn: false,
       addresses: this.addresses,
       serverId: 'server-1',
       historyMonths: 12,
       ai: this.ai,
     };
+  }
+  private letIn() {
+    if (this.steps[0]) throw new AppError(this.steps[0], 'More is needed.', { ticket: `ticket-${this.steps[0]}` });
+    this.signedOut = false;
+    return { token: 'token-1', me: this.me };
   }
   /** Runs something on the server, as another person would. */
   as = (userId: string) => this.world.w.as(userId);
@@ -56,10 +65,15 @@ export class FakeServer {
     if (path === '/state') return { setupDone: true, signupOpen: false, emailOn: false, familySignIn: this.familySignIn };
     if (path === '/auth/sign-in') {
       if (body.password !== 'right password') throw new AppError('unauthorized', 'That email and password don’t match.');
-      this.signedOut = false;
-      return { token: 'token-1', me: this.me };
+      return this.letIn();
     }
-    if (path === '/auth/family/token') return { token: 'token-1', me: this.me };
+    if (path === '/auth/family/token') return this.letIn();
+    if (path === '/auth/second' || path === '/auth/new-password') {
+      if (body.ticket !== `ticket-${this.steps[0]}`) throw new AppError('unauthorized', 'That took too long. Please sign in again.');
+      if (path === '/auth/second' && body.code !== '123456') throw new AppError('invalid', 'That code isn’t right.', { field: 'code' });
+      this.steps.shift();
+      return this.letIn();
+    }
     if (path === '/auth/sign-out') return { ok: true };
     if (this.signedOut) throw new AppError('unauthorized', 'Please sign in.');
     if (path === '/me') {
@@ -70,6 +84,18 @@ export class FakeServer {
     const asked = /^\/scans\/(\w+-?\w*)\/identify$/.exec(path);
     if (asked) return (this.asked.push(asked[1]!), { ok: true });
     if (path === '/me/sessions') return [];
+    if (path === '/me/two-step/start') return { secret: 'ABCDEFGH', url: 'otpauth://totp/x' };
+    if (path === '/me/two-step/confirm') {
+      this.twoStep = { on: true, codesLeft: 8 };
+      return { codes: ['aaaa-bbbb-cccc', 'dddd-eeee-ffff'] };
+    }
+    if (/^\/workspaces\/[\w-]+\/accounts$/.test(path))
+      return [
+        { userId: 'user-maya', twoStep: false, canReset: false },
+        { userId: 'user-sam0', twoStep: true, canReset: true },
+        { userId: 'user-kid0', twoStep: false, canReset: false },
+      ];
+    if (/\/members\/[\w-]+\/password$/.test(path)) return { password: 'abcd-efgh-jkmn-pqrs', email: 'sam@example.com' };
     if (path === '/sync') {
       const results = (body.ops as Op[]).map((op) => {
         try {
@@ -107,7 +133,7 @@ export class FakeServer {
       return { ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(reply)) as unknown };
     } catch (e) {
       if (!(e instanceof AppError)) throw e;
-      return { ok: false, status: 400, json: async () => ({ error: { code: e.code, message: e.message } }) };
+      return { ok: false, status: 400, json: async () => ({ error: { code: e.code, message: e.message, data: e.data } }) };
     }
   };
   /** Changes that reached the server, by name. */

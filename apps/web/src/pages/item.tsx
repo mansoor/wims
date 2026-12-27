@@ -18,6 +18,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { addPhoto, canEdit, change, photoUrl, useAction, useRead } from '../api';
+import { Comments } from '../comments';
 import { OutlineDialog } from '../outlines';
 import { Page } from '../page';
 import { LendDialog } from '../people';
@@ -147,6 +148,7 @@ function ItemView({ item }: { item: Item }) {
             <div className="foot">{rest}</div>
           </>
         )}
+        <Comments on={{ itemId: item.id }} edits={edits} />
         {edits && <History item={item} />}
         <Details item={item} edits={edits} onEdit={() => setOpen('edit')} />
         {edits && (

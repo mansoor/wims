@@ -76,6 +76,7 @@ SQLite through Drizzle. IDs are 32 random hex characters, made by whoever create
 | `loans`                                      | workspaceId, itemId, personId, direction, quantity, returnedQuantity, startOn, dueOn, closedAt, conditions, note, remind                                                                      | item; person; workspace                        |
 | `transfers`                                  | sourceId, destId, destPlaceId, status, temporary, returnOn, summary                                                                                                                           | source; dest                                   |
 | `transfer_entries`                           | transferId, kind, targetId, originalPlaceId, splitFromId                                                                                                                                      | transfer                                       |
+| `comments`                                   | itemId or placeId, text, toUserIds, createdBy; seen by whoever sees that item or place, and moves with it                                                                                     |
 | `packing_lists`, `packing_entries`           | name, workspaceId; itemId, packedAt, arrivedAt                                                                                                                                                | list                                           |
 | `scans`                                      | workspaceId, purpose, placeId, status, suggestions, error, createdBy                                                                                                                          | workspace                                      |
 | `conflicts`                                  | workspaceId, userId, kind, targetId, theirs, mine, resolvedAt                                                                                                                                 | user                                           |
@@ -96,6 +97,10 @@ Rules enforced in the database or in one transaction: same-workspace parents, no
 Better Auth stores accounts, hashes passwords (scrypt) and manages sessions. WIMS wraps it in its own routes to add invitations, one-time codes, slow-down per account and per address, leaked-password checks and notices. Browsers use an HttpOnly cookie. Phones send a signed bearer token kept in secure storage. Session tokens are signed with a server secret that is not in the database, so a leaked database alone cannot be used to sign in.
 
 Passwords are checked against a bundled list, and against Have I Been Pwned when the server can reach it. Only the first five characters of the hash are sent.
+
+**Two-step sign-in** (ACC-13) uses the usual time-based codes (RFC 6238). A right password then gives no session, only an error with a ticket that is good for the next step, for ten minutes and five tries. A password that someone else set (ACC-14) works the same way: its ticket only allows choosing a new one. So a half-finished sign-in can't open anything, and older apps show the message and stop.
+
+**An owner may set a member's password** (MEM-6) only if the owner owns every workspace the member belongs to, deleted ones included, and the member is not a server admin. Otherwise inviting someone would be enough to take over their other workspaces.
 
 ## Sync
 
@@ -158,6 +163,8 @@ A backup is one `.tar.gz` with a copy of the database made by SQLite's backup me
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | Reading another workspace               | One shared check, and a test for every route and role                                                                               |
 | Guessing passwords                      | 12 characters, leaked-password check, slow-down by account and by address                                                           |
+| A stolen password                       | Two-step sign-in; codes work once, and wrong ones are slowed down for longer than passwords                                         |
+| An owner taking over a member's account | Only where every workspace of the member is the owner's; the member is told, and two-step sign-in stays on                          |
 | Finding out who has an account          | Same reply and similar timing for known and unknown emails                                                                          |
 | Stolen database                         | Hashed passwords, codes and invitations; AI and email secrets encrypted with a key outside the database; sessions need that key too |
 | Cross-site requests                     | SameSite cookies, an origin check on changes, and a strict content policy                                                           |
