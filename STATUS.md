@@ -1,6 +1,6 @@
 # WIMS status
 
-Updated: 2026-12-26 | Stage: 7 of 7, all done | Next action: none; the steps under "Needs the owner" are left
+Updated: 2026-12-27 | Stage: 7 of 7, all done | Next action: none; the steps under "Needs the owner" are left
 
 ## Stages
 
@@ -116,6 +116,7 @@ The development app runs on the build computer with sample data: <http://localho
 
 ## Log (newest first, one line per finished task)
 
+- 2026-12-27: The setup guide says how a separate property gets its own owner and members. Checked against the code and the words on the screens.
 - 2026-12-26: The setup guide has steps for Nginx Proxy Manager. Its extra file was tried with the released image: the port is closed, and the visitor's real address is recognised.
 - 2026-12-26: Released `v1.0.0`. The app carries the right signature, all checksums fit, and `compose.yml` with its default settings pulled the image without signing in and started version 1.0.0. The two trial releases stay on GitHub, marked as such.
 - 2026-12-26: Trial release `v1.0.0-rc.1`: the app carries the right signature, the checksums fit, and the image was pulled without signing in and started with `compose.yml`. Two flaws found and fixed: the arm64 file also held the amd64 image, and a Docker build record was among the files. A second trial checks this.

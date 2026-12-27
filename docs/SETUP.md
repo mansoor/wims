@@ -150,7 +150,33 @@ Use `https://wims.example.com` as the public address in WIMS. A backup of more t
 
 **iPhone:** use the web app in Safari: open the address, then Share, then **Add to Home Screen**. The iPhone app needs an Apple membership first; see [IPHONE.md](IPHONE.md).
 
-## 4. Things to set once
+## 4. Give a separate property its own owner
+
+A flat, an office or a grandparent's house can have its own workspace on the same server, with its own owner and members. Being in one workspace gives no access to another.
+
+The person who will run the property does this. They need an account first, so invite them to one of your workspaces if they have none.
+
+1. Open the workspace switcher at the top and choose **Add a workspace**. They become its owner.
+2. Under **Workspace and members**, choose **Invite someone**, tick the property and pick a role. The link works once, for 7 days.
+
+| Role   | What they can do                                                                                                |
+| ------ | --------------------------------------------------------------------------------------------------------------- |
+| Owner  | Everything, including inviting and removing people, other owners too, changing roles and deleting the workspace |
+| Member | Add, move, lend and send things                                                                                 |
+| Viewer | Search and look                                                                                                 |
+
+**If you already made the workspace,** change their role to owner under **Workspace and members**. Then you can choose a smaller role for yourself, or leave.
+
+**If its things are recorded in another workspace,** you need to be an owner or member of both. Rooms can't be sent, so add them in the new workspace first. Then open a bin, a storage unit or an item, choose **Send to another property**, and pick **Already there**. Everything inside goes with it, and items keep their photos, notes and history. The page shows who will see them afterwards.
+
+Good to know:
+
+- Give each property two owners. If the only one can't be reached, nobody else can manage its members.
+- Any owner can invite people who are new to the server, and everyone shares its disk space and monthly AI photo limit.
+- The server's admin doesn't see other people's workspaces in the app. But backups hold everything, and an admin can make them and reset passwords.
+- Roles are for a whole workspace. A single room can't have its own owner; mark it as private to choose which members see it.
+
+## 5. Things to set once
 
 - **Backups.** WIMS makes one every night, on the same disk. Copy them to another place. See [BACKUP.md](BACKUP.md).
 - **Time zone.** Set `TZ` in `.env`, for example `TZ=Europe/Paris`.
